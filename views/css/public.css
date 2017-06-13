@@ -1,0 +1,77 @@
+
+/*Selecion metodo pago*/
+p.payment_module a.acuarel-ceca{
+	text-decoration: none;
+    padding-left: 94px;
+    min-height:68px;
+    background: url(../../img/credit-card.png) 8px center no-repeat;
+    background-size: 60px auto;
+}
+p.payment_module a.acuarel-ceca:hover,
+p.payment_module a.acuarel-ceca:active{
+    background-color:#fff;
+}
+
+p.payment_module a.acuarel-ceca:after {
+      display: block;
+      content: "\f054";
+      position: absolute;
+      right: 15px;
+      margin-top: -11px;
+      top: 50%;
+      font-family: "FontAwesome";
+      font-size: 25px;
+      height: 22px;
+      width: 14px;
+      color: #777; 
+}
+
+#payment-wrapper{	
+	font-size: 24px;
+    line-height: 2em;
+    color: #00aeef;
+    text-align: center;
+    border:0px solid #c00;
+}
+
+
+
+#tpv-iframe{
+ 	line-height: 2em;
+    color: #00aeef;
+    text-align: center;
+    border:0px solid #c00;	
+}
+
+
+div.acuarelceca-payment-result, div.acuarelceca-payment-result*{
+    -webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
+    -moz-box-sizing: border-box;    /* Firefox, other Gecko */
+    box-sizing: border-box;
+}
+
+div.acuarelceca-payment-result{
+    padding:20px;
+    -webkit-box-shadow: 3px 4px 10px 0px rgba(50, 50, 50, 0.19);
+    -moz-box-shadow: 3px 4px 10px 0px rgba(50, 50, 50, 0.19);
+    box-shadow: 3px 4px 10px 0px rgba(50, 50, 50, 0.19);
+    border:1px solid #ccc;
+    margin:2em 0;
+}
+
+div.acuarelceca-payment-result p{}
+
+div.acuarelceca-payment-result p img{
+    display:inline-block; 
+    margin-right: 10px;
+}
+
+div.acuarelceca-payment-result p a,
+div.acuarelceca-payment-result p a:visited{
+    color:#00aeef;
+    text-decoration:none;
+}
+div.acuarelceca-payment-result p a,
+div.acuarelceca-payment-result p a:visited{
+
+}

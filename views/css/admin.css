@@ -1,0 +1,60 @@
+
+
+h4.page-subtitle{
+	padding-top:10px;
+	font-weight: bold;
+}
+
+form#acuarelceca{
+	display:block;
+	margin-top:20px;
+}
+
+/*#acuarelceca-info{
+	background:url(../../logo.png) 98% 40px no-repeat;
+}*/
+
+
+#acuarelceca-info ol{
+	list-style-position: inside;
+	padding:0;
+	margin:0 0 0 15px;
+	border:0px solid #c00;
+}
+
+#acuarelceca-info ol li{
+	font-size:14px;
+	line-height:2em;
+}
+#acuarelceca-info ol li ul li strong{
+}
+
+#acuarelceca-info ol li ul li span{
+	color:#ce00ff;
+	font-weight: bold;
+}
+
+#acuarelceca-info ol li ul li em{
+	font-style: normal;
+	color:#a00;
+}
+
+
+#acuarelceca-info > h6{
+	display:block;
+	font-size:18px;
+	text-align: center;
+	color:#c00;
+	margin:0  !important;
+	padding:20px 0 0;
+}
+
+p.logoceca{
+	text-align: right;
+	padding:1rem 3rem;
+}
+p.logoceca img{
+	display:inline-block;
+	width:120px;
+	height:auto;
+}

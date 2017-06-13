@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+	<name>acuarelceca</name>
+	<displayName><![CDATA[Acuarel Pago CECA]]></displayName>
+	<version><![CDATA[1.1]]></version>
+	<description><![CDATA[Este m&oacute;dulo acepta pagos mediante el TPV virtual de la CECA comprobando la disponiblidad del producto antes de aceptar el pago. Ideal para comercios con bajo stock y alta demanda]]></description>
+	<author><![CDATA[Acuarel.es]]></author>
+	<tab><![CDATA[payments_gateways]]></tab>
+	<confirmUninstall><![CDATA[¿Seguro que quiere desinstalar este modulo?]]></confirmUninstall>
+	<is_configurable>1</is_configurable>
+	<need_instance>1</need_instance>
+	<limited_countries></limited_countries>
+</module>
