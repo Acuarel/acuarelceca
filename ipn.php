@@ -27,7 +27,7 @@
 include dirname(__FILE__) . '/../../config/config.inc.php';
 include dirname(__FILE__) . '/acuarelceca.php';
 include dirname(__FILE__) . '/classes/AcuarelValidate.php';
-AcuarelCeca::_D('Conexion con IPN...');
+AcuarelCeca::debug('Conexion con IPN...');
 
 $merchantID = Tools::getValue('MerchantID');
 $acquirerBIN = Tools::getValue('AcquirerBIN');

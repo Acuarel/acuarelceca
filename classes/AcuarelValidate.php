@@ -30,9 +30,9 @@ class AcuarelValidate
 
     public static function checkStock($cart)
     {
-        AcuarelCeca::_D('Chamando a control stock para --- cart->id: ' . $cart->id . ' ---');
+        AcuarelCeca::debug('Chamando a control stock para --- cart->id: ' . $cart->id . ' ---');
         //$volcado = var_export($cart, true);
-        //AcuarelCeca::_D($volcado);
+        //AcuarelCeca::debug($volcado);
 
         $id_shop = $cart->id_shop;
 
@@ -45,16 +45,16 @@ class AcuarelValidate
             $qty = (int) $producto_in_cart['cart_quantity'];
             $disponible = Product::getQuantity($id_product, $id_product_attribute);
 
-            AcuarelCeca::_D('Comprobando linea '.$linea.' de carrito. ip:'.$id_product.' , ipa:'.$id_product_attribute.', qty:'.$qty.', existencias:'.$disponible);
+            AcuarelCeca::debug('Comprobando linea '.$linea.' de carrito. ip:'.$id_product.' , ipa:'.$id_product_attribute.', qty:'.$qty.', existencias:'.$disponible);
 
             $prod = new Product($id_product);
 
             $prod->id_product_attribute = $id_product_attribute;
 
             if (Pack::isPack((int) $prod->id) && !Pack::isInStock((int) $prod->id)) {
-                AcuarelCeca::_D('Rotura de stock en un PACK');
-                AcuarelCeca::_D('Cantidad deseada :: ' . $qty);
-                AcuarelCeca::_D('Deseado:' . $qty . ' Disponible: ' . $disponible);
+                AcuarelCeca::debug('Rotura de stock en un PACK');
+                AcuarelCeca::debug('Cantidad deseada :: ' . $qty);
+                AcuarelCeca::debug('Deseado:' . $qty . ' Disponible: ' . $disponible);
 
                 return false;
             }
@@ -62,17 +62,17 @@ class AcuarelValidate
             $esta_disponible = ($qty <= StockAvailable::getQuantityAvailableByProduct($id_product, $id_product_attribute));
 
             if (!$prod->isAvailableWhenOutOfStock(StockAvailable::outOfStock($id_product)) && !$esta_disponible) {
-                AcuarelCeca::_D('Rotura de stock en producto simple');
-                AcuarelCeca::_D('Cantidad deseada :: ' . $qty);
-                AcuarelCeca::_D('Deseado:' . $qty . ' Disponible: ' . $disponible);
+                AcuarelCeca::debug('Rotura de stock en producto simple');
+                AcuarelCeca::debug('Cantidad deseada :: ' . $qty);
+                AcuarelCeca::debug('Deseado:' . $qty . ' Disponible: ' . $disponible);
                 return false;
             }
         }
-        AcuarelCeca::_D('Venta sin problema. Stock suficiente. ');
+        AcuarelCeca::debug('Venta sin problema. Stock suficiente. ');
         return true;
 
         /*if ( !$prod->checkQty() ){
-    AcuarelCeca::_D('Rotura de stock .Salindo...Esta falla ostia ');
+    AcuarelCeca::debug('Rotura de stock .Salindo...Esta falla ostia ');
     return false;
 
     }*/
@@ -97,9 +97,9 @@ class AcuarelValidate
 
         }
 
-        AcuarelCeca::_D('===========================================');
-        AcuarelCeca::_D('Error (option: ' . $option . '): ' . $msg);
-        AcuarelCeca::_D('===========================================');
+        AcuarelCeca::debug('===========================================');
+        AcuarelCeca::debug('Error (option: ' . $option . '): ' . $msg);
+        AcuarelCeca::debug('===========================================');
 
         die('<HTML><HEAD><TITLE>' . $msg . '</TITLE></HEAD><BODY>KO</BODY></HTML>');
 

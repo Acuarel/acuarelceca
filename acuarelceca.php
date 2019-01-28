@@ -32,9 +32,8 @@ class AcuarelCeca extends PaymentModule
 {
     const _PREFIX_ = 'ACUARELCECA_';
 
-    const LOGFILE = _PS_MODULE_DIR_ . 'acuarelceca/_acuarelceca.log';
-
-    public static $debug_enabled = true;
+    static $debug_enabled,
+    $LOGFILE;
 
     protected $_hooks = array(
         'actionAdminControllerSetMedia',
@@ -42,26 +41,24 @@ class AcuarelCeca extends PaymentModule
         'paymentReturn',
     );
 
+    
     /*
-     * Debug
-     */
-    public static function _D($cadena = "")
-    {
-        if (!(bool) Configuration::get(self::_PREFIX_ . 'DEBUG_ENABLED')) {
-            return;
+    * Debug de clase
+    * Uso:   self::debug('error aqui');
+    */
+    static function debug($msg = "", $use_microtime = false){
+        if (static::$debug_enabled && $msg != "") {
+           $fecha =  date("H:i:s.u");
+           if($use_microtime) $fecha .=  " (" . microtime() . ")\r\n";
+           file_put_contents( self::$LOGFILE, $fecha .' ' . $msg . "\r\n ", FILE_APPEND );
         }
-
-        if ("" != $cadena) {
-            file_put_contents(self::LOGFILE, date('H:i:s') . "------------------\r\n" . $cadena . "\r\n", FILE_APPEND);
-        }
-
     }
 
     public function __construct()
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.1';
+        $this->version = '1.2';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -77,11 +74,15 @@ class AcuarelCeca extends PaymentModule
         $this->confirmUninstall = $this->l('Are you sure you want to delete Acuarel Ceca Payment ?');
         $this->path = $this->_path; // Protected polo visto, log uso unha public para os templates!
 
+        //  TO-DO: usar fecha para xerar diferentes logs, comprobando si none existe
+        $date = date('Y-m-d');
+        self::$LOGFILE = _PS_MODULE_DIR_ .  basename(__FILE__,'.php') . '/logs/debug_'.$date.'.log';
+        self::$debug_enabled = (bool) Configuration::get(self::_PREFIX_.'DEBUG_ENABLED');
     }
 
     public function install()
     {
-        self::_D("INSTALL");
+        self::debug("INSTALL");
 
         if (!($flagInstall = parent::install())) {
             return false;
@@ -89,7 +90,7 @@ class AcuarelCeca extends PaymentModule
 
         foreach ($this->_hooks as $hook) {
             if (!$this->registerHook($hook)) {
-                self::_D("Error en Hook $hook");
+                self::debug("Error en Hook $hook");
                 return false;
             }
         }
@@ -490,7 +491,9 @@ class AcuarelCeca extends PaymentModule
                     array(
                         'type' => 'switch',
                         'label' => $this->l('Development Mode'),
-                        'desc' => $this->l('If enabled, sistem will log errors and results on txt file.'),
+                        'desc' => sprintf('%s <b>%s</b>', 
+                            $this->l('If enabled, sistem will log errors and results on txt file in .'),
+                            $this->path . 'logs/' ),
                         'name' => 'debug_enabled', // Si false amosa true, e viceversa
                         'is_bool' => true,
                         'values' => array(
@@ -614,7 +617,7 @@ class AcuarelCeca extends PaymentModule
         $merchantId = Configuration::get(self::_PREFIX_ . 'MERCHANT_ID');
         $acquirerBIN = Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN');
         $terminalId = Configuration::get(self::_PREFIX_ . 'TERMINAL_ID');
-        //self::_D($cryptKey.$merchantId.$acquirerBIN.$terminalId.$orderId.$importe.$tipoMondea.$exponente.'SHA2'.$urlOK.$urlNOK);
+        //self::debug($cryptKey.$merchantId.$acquirerBIN.$terminalId.$orderId.$importe.$tipoMondea.$exponente.'SHA2'.$urlOK.$urlNOK);
         return hash('sha256', $cryptKey . $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . 'SHA2' . $urlOK . $urlNOK);
     }
 
