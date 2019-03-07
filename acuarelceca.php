@@ -58,7 +58,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.2';
+        $this->version = '1.3';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
