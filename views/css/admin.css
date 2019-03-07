@@ -4,16 +4,23 @@ h4.page-subtitle{
 	padding-top:10px;
 	font-weight: bold;
 }
-
+/*
 form#acuarelceca{
 	display:block;
 	margin-top:20px;
 }
+*/
+#acuarelceca-info .panel-heading{cursor: pointer;}
+#acuarelceca-info .panel-heading span{color:#c00; display: inline-block; padding-left:2em;}
+#acuarelceca-info .panel-heading span.oculta{ display:none;}
+#acuarelceca-info div.toggle{display:none;}
 
-/*#acuarelceca-info{
-	background:url(../../logo.png) 98% 40px no-repeat;
-}*/
 
+#acuarelceca-info i.icon-info{
+	border:2px solid; 
+	border-radius:50%; 
+	padding:2px 4px;
+}
 
 #acuarelceca-info ol{
 	list-style-position: inside;

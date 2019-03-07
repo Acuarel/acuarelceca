@@ -596,6 +596,7 @@ class AcuarelCeca extends PaymentModule
         if (Tools::getValue('controller') == 'AdminModules' && Tools::getValue('configure') == $this->name) {
             $this->context->controller->addCSS($this->_path . 'views/css/acuarel-efectos.css'); // Comúns
             $this->context->controller->addCSS($this->_path . 'views/css/admin.css');
+            $this->context->controller->addJS($this->_path . 'views/js/admin.js');
         }
     }
 
