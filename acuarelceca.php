@@ -41,16 +41,16 @@ class AcuarelCeca extends PaymentModule
         'paymentReturn',
     );
 
-    
+
     /*
     * Debug de clase
     * Uso:   self::debug('error aqui');
     */
     static function debug($msg = "", $use_microtime = false){
         if (static::$debug_enabled && $msg != "") {
-           $fecha =  date("H:i:s.u");
-           if($use_microtime) $fecha .=  " (" . microtime() . ")\r\n";
-           file_put_contents( self::$LOGFILE, $fecha .' ' . $msg . "\r\n ", FILE_APPEND );
+           $hora =  date("H:i:s.u");
+           if($use_microtime) $hora .=  " (" . microtime() . ")\r\n";
+           file_put_contents( self::$LOGFILE, $hora .' ' . $msg . "\r\n ", FILE_APPEND );
         }
     }
 
@@ -491,7 +491,7 @@ class AcuarelCeca extends PaymentModule
                     array(
                         'type' => 'switch',
                         'label' => $this->l('Development Mode'),
-                        'desc' => sprintf('%s <b>%s</b>', 
+                        'desc' => sprintf('%s <b>%s</b>',
                             $this->l('If enabled, sistem will log errors and results on txt file in .'),
                             $this->path . 'logs/' ),
                         'name' => 'debug_enabled', // Si false amosa true, e viceversa
