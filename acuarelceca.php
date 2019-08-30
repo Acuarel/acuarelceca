@@ -58,7 +58,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.3';
+        $this->version = '1.5';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -113,8 +113,12 @@ class AcuarelCeca extends PaymentModule
     {
 
         Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', 1);
-        Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_SIMULADOR', 'http://tpv.ceca.es:8000/cgi-bin/tpv');
-        Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_PROD', 'https://pgw.ceca.es/cgi-bin/tpv');
+
+        Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_SIMULADOR', 'https://tpv.ceca.es/tpvweb/tpv/compra.action');
+        //Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_SIMULADOR', 'http://tpv.ceca.es:8000/cgi-bin/tpv');
+        Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_PROD', 'https://pgw.ceca.es/tpvweb/tpv/compra.action');
+        //Configuration::updateValue(self::_PREFIX_ . 'URL_TPVV_PROD', 'https://pgw.ceca.es/cgi-bin/tpv');
+
         Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', '');
         Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', '');
         Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', '');
