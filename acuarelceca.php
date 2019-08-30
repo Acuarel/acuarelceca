@@ -121,7 +121,7 @@ class AcuarelCeca extends PaymentModule
 
         Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', '');
         Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', '');
-        Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', '');
+        Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', '00000003');
         Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', '');
         Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', '');
         Configuration::updateValue(self::_PREFIX_ . 'SHOW_AS_IFRAME', '0');
