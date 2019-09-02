@@ -28,6 +28,9 @@
 	<input name="Exponente" type="hidden" value="{$Exponente}">
 	<input name="Pago_soportado" type="hidden" value="SSL">
 	<input name="Idioma" type="hidden" value="1">
+	{* Campos para 3dsecure 2.0 *}
+	{* datos_acs_20 *}
+	{* firma_acs_20 *}
 	</form>
 	<script>jQuery('#conexionceca').submit(); //document.conexionceca.submit();</script>
 </div>
