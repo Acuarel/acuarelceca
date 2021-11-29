@@ -45,7 +45,7 @@ function upgrade_module_1_6_0($object){
 
 
 function update_acuarelasm_1_6_0(){
-    Configuration::updateValue('ORDER_STATE_OK', _PS_OS_PAYMENT_); // Pedido pagado
+    Configuration::updateValue('ACUARELCECA_ORDER_STATE_OK', _PS_OS_PAYMENT_); // Pedido pagado
     return true;
 
 }

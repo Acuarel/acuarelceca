@@ -58,7 +58,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.6.0';
+        $this->version = '1.6.1';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -129,6 +129,8 @@ class AcuarelCeca extends PaymentModule
         Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', 1);
         Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', _PS_OS_PAYMENT_);
+        Configuration::updateValue(self::_PREFIX_ . 'LOCK_TABLES_MYSQL', 0);
+
 
         Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', 0);
@@ -161,6 +163,8 @@ class AcuarelCeca extends PaymentModule
             Configuration::deleteByName(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED');
             Configuration::deleteByName(self::_PREFIX_ . 'REQUIRED_RESPONSE');
             Configuration::deleteByName(self::_PREFIX_ . 'ORDER_STATE_OK');
+            Configuration::deleteByName(self::_PREFIX_ . 'LOCK_TABLES_MYSQL');
+
             Configuration::deleteByName(self::_PREFIX_ . 'DEBUG_ENABLED');
             Configuration::deleteByName(self::_PREFIX_ . 'REMOVE_DATA');
         }
@@ -204,7 +208,10 @@ class AcuarelCeca extends PaymentModule
             Configuration::updateValue(self::_PREFIX_ . 'IFRAME_WIDTH', (Tools::getValue('iframe_width')));
             Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', (Tools::getValue('repeat_orders_allowed')));
             Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', (Tools::getValue('required_response')));
+
             Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', (Tools::getValue('order_state_ok')));
+            Configuration::updateValue( self::_PREFIX_ . 'LOCK_TABLES_MYSQL',(Tools::getValue('lock_tables_mysql')));
+
             Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', (Tools::getValue('debug_enabled')));
             Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', (Tools::getValue('remove_data')));
 
@@ -275,7 +282,10 @@ class AcuarelCeca extends PaymentModule
             'iframe_width' => Configuration::get(self::_PREFIX_ . 'IFRAME_WIDTH'),
             'repeat_orders_allowed' => Configuration::get(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED'),
             'required_response' => Configuration::get(self::_PREFIX_ . 'REQUIRED_RESPONSE'),
+
             'order_state_ok' => Configuration::get(self::_PREFIX_ . 'ORDER_STATE_OK'),
+            'lock_tables_mysql'=> Configuration::get(self::_PREFIX_ . 'LOCK_TABLES_MYSQL'),
+
 
             'remove_data' => Configuration::get(self::_PREFIX_ . 'REMOVE_DATA'),
             'debug_enabled' => Configuration::get(self::_PREFIX_ . 'DEBUG_ENABLED'),
@@ -493,6 +503,26 @@ class AcuarelCeca extends PaymentModule
                             ),
                             array(
                                 'id' => 'active_off',
+                                'value' => false,
+                                'label' => $this->l('No'),
+                            ),
+                        ),
+                    ),
+
+                    array(
+                        'type' => 'switch',
+                        'label' => $this->l('Usr Lock tables MySQL'),
+                        'desc' => $this->l('* Experimental!!!'),
+                        'name' => 'lock_tables_mysql', // Si false amosa true, e viceversa
+                        'is_bool' => true,
+                        'values' => array(
+                            array(
+                                'id' => 'lock_tables_mysql_on',
+                                'value' => true,
+                                'label' => $this->l('Yes'),
+                            ),
+                            array(
+                                'id' => 'lock_tables_mysql_off',
                                 'value' => false,
                                 'label' => $this->l('No'),
                             ),

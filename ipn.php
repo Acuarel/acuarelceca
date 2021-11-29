@@ -29,6 +29,9 @@ include dirname(__FILE__) . '/acuarelceca.php';
 include dirname(__FILE__) . '/classes/AcuarelValidate.php';
 AcuarelCeca::debug('Conexion con IPN...');
 
+$order_estado_ok = Configuration::get( AcuarelCeca::_PREFIX_ . 'ORDER_STATE_OK');
+$usar_locktables = Configuration::get( AcuarelCeca::_PREFIX_ . 'LOCK_TABLES_MYSQL');
+
 $merchantID = Tools::getValue('MerchantID');
 $acquirerBIN = Tools::getValue('AcquirerBIN');
 $terminalID = Tools::getValue('TerminalID');
@@ -53,7 +56,8 @@ if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED')) 
 }
 
 // 0º : lock tables
-//Db::getInstance()->execute('LOCK TABLES  `' . _DB_PREFIX_ . 'orders WRITE'); // mmmmmmm NO SÉ
+if((int)$usar_locktables)
+Db::getInstance()->execute('LOCK TABLES  `' . _DB_PREFIX_ . 'orders WRITE'); // mmmmmmm NO SÉ
 
 if ($firma != $ownFirma) {
     AcuarelValidate::dieWithMsg('Firmas does not match(' . $tmpOrderId . ', ' . $orderId . ')');
@@ -115,12 +119,13 @@ Context::getContext()->customer = new Customer($cart->id_customer);
 Context::getContext()->cart = $cart;
 
 $acuarelceca = new AcuarelCeca();
-$order_estado_ok = Configuration::get( $acuarelceca::_PREFIX_ . 'ORDER_STATE_OK');
+
 
 $acuarelceca->validateOrder((int) ($orderId), $order_estado_ok, (float) ($cart->getOrderTotal(true, Cart::BOTH)), $acuarelceca->displayName, $mensaje, array(), null, false, $cart->secure_key);
 
 // Unlock tables
-//Db::getInstance()->execute('UNLOCK TABLES');
+if((int)$usar_locktables)
+Db::getInstance()->execute('UNLOCK TABLES');
 
 // Si  resposta requerida DESACTIVADA esta cadena ignorase!
 ?>
