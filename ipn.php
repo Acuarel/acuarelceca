@@ -49,11 +49,11 @@ $ownFirma = AcuarelCeca::getFirmaIPN($tmpOrderId, $amount, $tipoMoneda, $exponen
 if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED')) {
     $orderId = substr($tmpOrderId, 0, -6); // Pero para Prestashop quita os,ultimos 6 chars que se meteron como aleatorios
 }else {
-    $orderId =$tmpOrderId; 
+    $orderId =$tmpOrderId;
 }
 
 // 0º : lock tables
-Db::getInstance()->execute('LOCK TABLES  `' . _DB_PREFIX_ . 'orders WRITE'); // mmmmmmm NO SÉ
+//Db::getInstance()->execute('LOCK TABLES  `' . _DB_PREFIX_ . 'orders WRITE'); // mmmmmmm NO SÉ
 
 if ($firma != $ownFirma) {
     AcuarelValidate::dieWithMsg('Firmas does not match(' . $tmpOrderId . ', ' . $orderId . ')');
@@ -115,10 +115,12 @@ Context::getContext()->customer = new Customer($cart->id_customer);
 Context::getContext()->cart = $cart;
 
 $acuarelceca = new AcuarelCeca();
-$acuarelceca->validateOrder((int) ($orderId), _PS_OS_PAYMENT_, (float) ($cart->getOrderTotal(true, Cart::BOTH)), $acuarelceca->displayName, $mensaje, array(), null, false, $cart->secure_key);
+$order_estado_ok = Configuration::get( $acuarelceca::_PREFIX_ . 'ORDER_STATE_OK');
+
+$acuarelceca->validateOrder((int) ($orderId), $order_estado_ok, (float) ($cart->getOrderTotal(true, Cart::BOTH)), $acuarelceca->displayName, $mensaje, array(), null, false, $cart->secure_key);
 
 // Unlock tables
-Db::getInstance()->execute('UNLOCK TABLES'); 
+//Db::getInstance()->execute('UNLOCK TABLES');
 
 // Si  resposta requerida DESACTIVADA esta cadena ignorase!
 ?>

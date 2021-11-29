@@ -33,6 +33,11 @@ $acuarelceca = new AcuarelCeca();
 $result = (int) (Tools::getValue('result'));
 $cartId = (int) (Tools::getValue('cartId'));
 
+$acuarelceca::debug(__FILE__);
+
+$acuarelceca::debug('Resultado carrito ' . $cartId);
+
+
 // Display all and exit
 $orderLink = "";
 
@@ -42,12 +47,14 @@ if ($result == 0) {
     $order = new Order($orderId);
     $customer = new Customer($order->id_customer);
 
+    $acuarelceca::debug('ACEPTADO {cartId:'.$cartId .', orderID:'.$orderId.')');
+
     Tools::redirectLink(__PS_BASE_URI__ . 'order-confirmation.php?id_cart=' . $cartId . '&id_module=' . $acuarelceca->id . '&id_order=' . $orderId . '&key=' . $customer->secure_key); // Lanza  a hookPaymentReturn do modulo
 
 } else {
 
-    $order = new Order();
-    $orderId = $order->getOrderByCartId($cartId);
+    $acuarelceca::debug('DENEGADO (cartId:'.$cartId .')');
+
 
     if (false) {
         $smarty = new Smarty();
