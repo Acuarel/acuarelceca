@@ -58,7 +58,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.5';
+        $this->version = '1.6.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -128,6 +128,8 @@ class AcuarelCeca extends PaymentModule
         Configuration::updateValue(self::_PREFIX_ . 'IFRAME_WIDTH', '420');
         Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', 1);
+        Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', _PS_OS_PAYMENT_);
+
         Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', 0);
 
@@ -158,6 +160,7 @@ class AcuarelCeca extends PaymentModule
             Configuration::deleteByName(self::_PREFIX_ . 'IFRAME_WIDTH');
             Configuration::deleteByName(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED');
             Configuration::deleteByName(self::_PREFIX_ . 'REQUIRED_RESPONSE');
+            Configuration::deleteByName(self::_PREFIX_ . 'ORDER_STATE_OK');
             Configuration::deleteByName(self::_PREFIX_ . 'DEBUG_ENABLED');
             Configuration::deleteByName(self::_PREFIX_ . 'REMOVE_DATA');
         }
@@ -201,6 +204,7 @@ class AcuarelCeca extends PaymentModule
             Configuration::updateValue(self::_PREFIX_ . 'IFRAME_WIDTH', (Tools::getValue('iframe_width')));
             Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', (Tools::getValue('repeat_orders_allowed')));
             Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', (Tools::getValue('required_response')));
+            Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', (Tools::getValue('order_state_ok')));
             Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', (Tools::getValue('debug_enabled')));
             Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', (Tools::getValue('remove_data')));
 
@@ -271,6 +275,8 @@ class AcuarelCeca extends PaymentModule
             'iframe_width' => Configuration::get(self::_PREFIX_ . 'IFRAME_WIDTH'),
             'repeat_orders_allowed' => Configuration::get(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED'),
             'required_response' => Configuration::get(self::_PREFIX_ . 'REQUIRED_RESPONSE'),
+            'order_state_ok' => Configuration::get(self::_PREFIX_ . 'ORDER_STATE_OK'),
+
             'remove_data' => Configuration::get(self::_PREFIX_ . 'REMOVE_DATA'),
             'debug_enabled' => Configuration::get(self::_PREFIX_ . 'DEBUG_ENABLED'),
 
@@ -440,6 +446,13 @@ class AcuarelCeca extends PaymentModule
      */
     public function getFormAjustesModuloFields()
     {
+    	// Salidas
+		$tmp = OrderStateCore::getOrderStates( $this->context->language->id);
+		$estados_pedido_ok = array();
+		foreach($tmp as $M){
+            $estados_pedido_ok[] = array( 'id_order_state'  => $M['id_order_state'], 'label' => $M['name']);
+		}
+
 
         return array(
             'form' => array(
@@ -451,6 +464,20 @@ class AcuarelCeca extends PaymentModule
                 ),
 
                 'input' => array(
+
+                     array(
+                        'type'     => 'select', // This is a <select> tag.
+                        'label'    => $this->l('Estado de los pedidos tras pago correcto '), // The <label> for this <select> tag.
+                        'col' => 2,
+                        'name'     => 'order_state_ok', // The content of the 'id' attribute of the <select> tag.
+                        //'required' => true, // Se pos true, non pode ir a 0
+                        'options'  => array(
+                            'id'    => 'id_order_state',
+                            'name'  => 'label',
+                            'query' => $estados_pedido_ok,
+                        ),
+                        'class'=>'fixed-width-xxl text-center'
+                    ),
 
                     array(
                         'type' => 'switch',
