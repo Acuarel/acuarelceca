@@ -62,10 +62,29 @@ class Module
     public function uninstall() { return true; }
     public function registerHook($hook) { return true; }
     public function unregisterHook($hook) { return true; }
-    public function l($string, $specific = false, $locale = null) { return $string; }
+    /**
+     * @param string $string
+     * @param bool|false $specific
+     * @param string|null $locale
+     * @return string
+     */
+    public function l($string, $specific = false, $locale = null) { return (string) $string; }
     public function display($file, $template, $cache_id = null, $compile_id = null) { return ''; }
+    /**
+     * @param string $msg
+     * @return string
+     */
     public function displayConfirmation($msg) { return ''; }
+    /**
+     * @param string $msg
+     * @return string
+     */
     public function displayError($msg) { return ''; }
+    /**
+     * @param string $msg
+     * @return string
+     */
+    public function displayWarning($msg) { return ''; }
     public function getCurrency($id_currency = null) { return array(); }
     public function uninstallOverrides() { return true; }
     public function installOverrides() { return true; }

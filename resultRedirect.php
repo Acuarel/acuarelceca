@@ -28,26 +28,17 @@ include dirname(__FILE__) . '/../../config/config.inc.php';
 include dirname(__FILE__) . '/../../init.php';
 include_once dirname(__FILE__) . '/acuarelceca.php';
 
-$acuarelceca = new AcuarelCeca();
-
-//$smarty = new Smarty();
-
 /* Resultado do proceso de pago:
- * resultRedirect.php?result=0         EXITO
- * resultRedirect.php?result=1     FALLO
+ * resultRedirect.php?result=0   EXITO
+ * resultRedirect.php?result=1   FALLO
  */
-$result = (int) (Tools::getValue('result'));
-
-$cartId = (int) (Tools::getValue('cartId'));
-
-$domain = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__;
+$result = (int) Tools::getValue('result');
+$cartId = (int) Tools::getValue('cartId');
 
 $link = new Link();
-
-$url = $link->getModuleLink('acuarelceca', 'result', array("result" => $result, "cartId" => $cartId));
-
-$smarty->assign(array(
-    'url' => $url,
+$url = $link->getModuleLink('acuarelceca', 'result', array(
+    'result' => $result,
+    'cartId' => $cartId,
 ));
 
-$smarty->display(_PS_MODULE_DIR_ . $acuarelceca->name . '/views/templates/front/resultRedirect.tpl');
+Tools::redirect($url);

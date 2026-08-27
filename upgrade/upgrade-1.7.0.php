@@ -1,6 +1,6 @@
 <?php
-/*
-* 2007-2014 PrestaShop
+/**
+* 2007-2017 PrestaShop
 *
 * NOTICE OF LICENSE
 *
@@ -18,18 +18,24 @@
 * versions in the future. If you wish to customize PrestaShop for your
 * needs please refer to http://www.prestashop.com for more information.
 *
-*  @author PrestaShop SA <contact@prestashop.com>
-*  @copyright  2007-2014 PrestaShop SA
-*  @license    http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
+*  @author    Daniel "Cancrexo" Prol <cancrexo@gmail.com>
+*  @copyright 2015-2026 Acuarel Lab
+*  @license   http://opensource.org/licenses/afl-3.0.php  Academic Free License (AFL 3.0)
 *  International Registered Trademark & Property of PrestaShop SA
 */
 
-header("Expires: Mon, 26 Jul 1997 05:00:00 GMT");
-header("Last-Modified: ".gmdate("D, d M Y H:i:s")." GMT");
+if (!defined('_PS_VERSION_')) {
+    exit;
+}
 
-header("Cache-Control: no-store, no-cache, must-revalidate");
-header("Cache-Control: post-check=0, pre-check=0", false);
-header("Pragma: no-cache");
-
-header("Location: ../");
-exit;
+/**
+ * Upgrade a 1.7.0: firma HMAC + IPN robusta (sin cambios de Configuration obligatorios).
+ */
+function upgrade_module_1_7_0($object)
+{
+    // Asegura reintentos de pago con sufijo en Num_operacion (ya era default en install)
+    if (!Configuration::hasKey('ACUARELCECA_REPEAT_ORDERS_ALLOWED')) {
+        Configuration::updateValue('ACUARELCECA_REPEAT_ORDERS_ALLOWED', 1);
+    }
+    return true;
+}

@@ -34,16 +34,6 @@ p.payment_module a.acuarel-ceca:after {
     border:0px solid #c00;
 }
 
-
-
-#tpv-iframe{
- 	line-height: 2em;
-    color: #00aeef;
-    text-align: center;
-    border:0px solid #c00;	
-}
-
-
 div.acuarelceca-payment-result, div.acuarelceca-payment-result*{
     -webkit-box-sizing: border-box; /* Safari/Chrome, other WebKit */
     -moz-box-sizing: border-box;    /* Firefox, other Gecko */

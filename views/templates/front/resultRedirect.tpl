@@ -4,5 +4,5 @@
 *
 *}
 <script>
-	window.parent.location = "{$url}";
+    window.parent.location = "{$url}";
 </script>

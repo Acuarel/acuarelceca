@@ -97,9 +97,9 @@ class AcuarelValidate
 
         }
 
-        AcuarelCeca::debug('===========================================');
-        AcuarelCeca::debug('Error (option: ' . $option . '): ' . $msg);
-        AcuarelCeca::debug('===========================================');
+        AcuarelCeca::debug('===========================================', false, 3);
+        AcuarelCeca::debug('Error (option: ' . $option . '): ' . $msg, false, 3);
+        AcuarelCeca::debug('===========================================', false, 3);
 
         die('<HTML><HEAD><TITLE>' . $msg . '</TITLE></HEAD><BODY>KO</BODY></HTML>');
 

@@ -4,6 +4,13 @@ h4.page-subtitle{
 	padding-top:10px;
 	font-weight: bold;
 }
+
+/* Clave HMAC (~32 chars): más ancha que fixed-width-xxl (250px) del tema BO */
+.bootstrap input.acuarelceca-crypt-key {
+	width: 100%;
+	max-width: 36em;
+	font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+}
 /*
 form#acuarelceca{
 	display:block;
@@ -39,6 +46,32 @@ form#acuarelceca{
 #acuarelceca-info ol li ul li span{
 	color:#ce00ff;
 	font-weight: bold;
+}
+
+#acuarelceca-info .acuarelceca-url-ipn{
+	color:#ce00ff;
+	font-weight: bold;
+	font-style: normal;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	font-size: inherit;
+	word-break: break-all;
+}
+
+#acuarelceca-info .acuarelceca-copy-url{
+	display: inline-block;
+	margin-left: 8px;
+	vertical-align: middle;
+	position: relative;
+	top: -1px;
+}
+#acuarelceca-info .acuarelceca-copy-url i{
+	margin-right: 2px;
+}
+#acuarelceca-info .acuarelceca-copy-url.acuarelceca-copied{
+	color: #3c763d;
+	border-color: #3c763d;
 }
 
 #acuarelceca-info ol li ul li em{

@@ -29,86 +29,109 @@ include dirname(__FILE__) . '/acuarelceca.php';
 include dirname(__FILE__) . '/classes/AcuarelValidate.php';
 AcuarelCeca::debug('Conexion con IPN...');
 
-$order_estado_ok = Configuration::get( AcuarelCeca::_PREFIX_ . 'ORDER_STATE_OK');
-$usar_locktables = Configuration::get( AcuarelCeca::_PREFIX_ . 'LOCK_TABLES_MYSQL');
+$order_estado_ok = Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_OK');
 
-$merchantID = Tools::getValue('MerchantID');
-$acquirerBIN = Tools::getValue('AcquirerBIN');
-$terminalID = Tools::getValue('TerminalID');
-$amount = Tools::getValue('Importe');
-$tipoMoneda = Tools::getValue('TipoMoneda');
-$exponente = Tools::getValue('Exponente');
-$referencia = Tools::getValue('Referencia');
-$firma = Tools::getValue('Firma');
+// Campos de firma desde $_POST crudo (Tools::getValue hace urlencode/urldecode y puede alterar Base64)
+$merchantID = isset($_POST['MerchantID']) ? (string) $_POST['MerchantID'] : '';
+$acquirerBIN = isset($_POST['AcquirerBIN']) ? (string) $_POST['AcquirerBIN'] : '';
+$terminalID = isset($_POST['TerminalID']) ? (string) $_POST['TerminalID'] : '';
+$amount = isset($_POST['Importe']) ? (string) $_POST['Importe'] : '';
+$tipoMoneda = isset($_POST['TipoMoneda']) ? (string) $_POST['TipoMoneda'] : '';
+$exponente = isset($_POST['Exponente']) ? (string) $_POST['Exponente'] : '';
+$referencia = isset($_POST['Referencia']) ? trim((string) $_POST['Referencia']) : '';
+// Base64 HMAC: el '+' del body a veces llega como espacio
+$firma = isset($_POST['Firma']) ? str_replace(' ', '+', trim((string) $_POST['Firma'])) : '';
+$tmpOrderId = isset($_POST['Num_operacion']) ? (string) $_POST['Num_operacion'] : '';
 $num_aut = Tools::getValue('Num_aut');
 $idioma = Tools::getValue('Idioma');
 $pais = Tools::getValue('Pais');
 $descripcion = Tools::getValue('Descripcion');
 
-
-$tmpOrderId = Tools::getValue('Num_operacion'); // Para a firma vai tal cuál
-$ownFirma = AcuarelCeca::getFirmaIPN($tmpOrderId, $amount, $tipoMoneda, $exponente, $referencia);
-
-if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED')) {
-    $orderId = substr($tmpOrderId, 0, -6); // Pero para Prestashop quita os,ultimos 6 chars que se meteron como aleatorios
-}else {
-    $orderId =$tmpOrderId;
+// Visita GET sin datos (p. ej. abrir la URL en el navegador) no es un callback CECA
+if ($tmpOrderId === false || $tmpOrderId === '' || $firma === '') {
+    AcuarelCeca::debug('IPN sin POST CECA (Num_operacion/Firma vacíos)');
+    header('Content-Type: text/plain; charset=utf-8');
+    die('acuarelceca IPN: esperando POST de Cecabank');
 }
 
-// 0º : lock tables
-if((int)$usar_locktables)
-Db::getInstance()->execute('LOCK TABLES  `' . _DB_PREFIX_ . 'orders WRITE'); // mmmmmmm NO SÉ
+if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED') && Tools::strlen($tmpOrderId) > 6) {
+    $orderId = substr($tmpOrderId, 0, -6);
+} else {
+    $orderId = $tmpOrderId;
+}
 
-if ($firma != $ownFirma) {
+// Firma IPN (prueba importe tal cual y a 12 dígitos)
+if (!AcuarelCeca::checkFirmaIPN($firma, $tmpOrderId, $amount, $tipoMoneda, $exponente, $referencia, $merchantID, $acquirerBIN, $terminalID)) {
+    AcuarelCeca::debug(
+        'IPN firma KO num=' . $tmpOrderId
+        . ' importe=' . $amount
+        . ' moneda=' . $tipoMoneda
+        . ' exp=' . $exponente
+        . ' ref=' . $referencia
+        . ' merchant=' . $merchantID
+        . ' acquirer=' . $acquirerBIN
+        . ' terminal=' . $terminalID
+        . ' firma_len=' . strlen($firma)
+        . ' firma_head=' . Tools::substr($firma, 0, 8),
+        false,
+        3
+    );
     AcuarelValidate::dieWithMsg('Firmas does not match(' . $tmpOrderId . ', ' . $orderId . ')');
 }
 
-if ($merchantID != Configuration::get(AcuarelCeca::_PREFIX_ . 'MERCHANT_ID')) {
+if (AcuarelCeca::padCecaId($merchantID, 9) != AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'MERCHANT_ID'), 9)) {
     AcuarelValidate::dieWithMsg('MerchantID does not match');
 }
 
-if ($acquirerBIN != Configuration::get(AcuarelCeca::_PREFIX_ . 'ACQUIRER_BIN')) {
+if (AcuarelCeca::padCecaId($acquirerBIN, 10) != AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'ACQUIRER_BIN'), 10)) {
     AcuarelValidate::dieWithMsg('AcquirerBIN does not match');
 }
 
-if ($terminalID != Configuration::get(AcuarelCeca::_PREFIX_ . 'TERMINAL_ID')) {
+if (AcuarelCeca::padCecaId($terminalID, 8) != AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'TERMINAL_ID'), 8)) {
     AcuarelValidate::dieWithMsg('TerminalID does not match');
 }
 
 if (!$orderId) {
-    AcuarelValidate::dieWithMsg("Transaction with no order id");
+    AcuarelValidate::dieWithMsg('Transaction with no order id');
 }
 
-$cart = new Cart((int) ($orderId));
+$cart = new Cart((int) $orderId);
 
-/*Validates previos*/
 if (!Validate::isLoadedObject($cart)) {
     AcuarelValidate::dieWithMsg(1);
+}
 
-} else if ($cart->OrderExists()) {
-    AcuarelValidate::dieWithMsg(2);
+$lockName = 'acuarelceca_' . (int) $orderId;
+$gotLock = (int) Db::getInstance()->getValue('SELECT GET_LOCK(\'' . pSQL($lockName) . '\', 10)');
+if (!$gotLock) {
+    AcuarelValidate::dieWithMsg('No se pudo adquirir GET_LOCK para cart ' . $orderId);
+}
 
-} else if (!AcuarelValidate::checkStock($cart)) {
-	// Falta comproba si está activada comunicaicon online no módulo
+if ($cart->OrderExists()) {
+    AcuarelCeca::debug('IPN idempotente: pedido ya existe para cart ' . $orderId . ' (Ref: ' . $referencia . ')');
+    Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
+    die('<HTML><HEAD><TITLE>Respuesta correcta a la comunicación ON-LINE</TITLE></HEAD><BODY>$*$OKY$*$</BODY></HTML>');
+}
+
+if (!AcuarelValidate::checkStock($cart)) {
+    Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
     AcuarelValidate::dieWithMsg(3);
 }
 
-//FIN VALIDACIONES.
-
 $mensaje = "DATOS RELEVANTES\n";
-$mensaje .= "Precio: " . $amount . "\n";
-$mensaje .= "Order: " . $orderId . "\n";
-$mensaje .= "Codigo Comercio: " . $merchantID . "\n";
-$mensaje .= "Codigo Entidad: " . $acquirerBIN . "\n";
-$mensaje .= "Terminal Id: " . $terminalID . "\n";
-$mensaje .= "Moneda: " . $tipoMoneda . "\n";
-$mensaje .= "Firma Servidor: " . $firma . "\n";
-$mensaje .= "Idioma: " . $idioma . "\n";
-$mensaje .= "Exponente: " . $exponente . "\n";
-$mensaje .= "Referencia: " . $referencia . "\n";
-$mensaje .= "Num aut: " . $num_aut . "\n";
-$mensaje .= "Pais: " . $pais . "\n";
-$mensaje .= "Descripcion: " . $descripcion . "\n";
+$mensaje .= 'Precio: ' . $amount . "\n";
+$mensaje .= 'Order: ' . $orderId . "\n";
+$mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
+$mensaje .= 'Codigo Entidad: ' . $acquirerBIN . "\n";
+$mensaje .= 'Terminal Id: ' . $terminalID . "\n";
+$mensaje .= 'Moneda: ' . $tipoMoneda . "\n";
+$mensaje .= 'Firma Servidor: ' . $firma . "\n";
+$mensaje .= 'Idioma: ' . $idioma . "\n";
+$mensaje .= 'Exponente: ' . $exponente . "\n";
+$mensaje .= 'Referencia: ' . $referencia . "\n";
+$mensaje .= 'Num aut: ' . $num_aut . "\n";
+$mensaje .= 'Pais: ' . $pais . "\n";
+$mensaje .= 'Descripcion: ' . $descripcion . "\n";
 
 if (Context::getContext()->link == null) {
     Context::getContext()->link = new Link();
@@ -119,15 +142,19 @@ Context::getContext()->customer = new Customer($cart->id_customer);
 Context::getContext()->cart = $cart;
 
 $acuarelceca = new AcuarelCeca();
+$acuarelceca->validateOrder(
+    (int) $orderId,
+    $order_estado_ok,
+    (float) $cart->getOrderTotal(true, Cart::BOTH),
+    $acuarelceca->displayName,
+    $mensaje,
+    array(),
+    null,
+    false,
+    $cart->secure_key
+);
 
-
-$acuarelceca->validateOrder((int) ($orderId), $order_estado_ok, (float) ($cart->getOrderTotal(true, Cart::BOTH)), $acuarelceca->displayName, $mensaje, array(), null, false, $cart->secure_key);
-
-// Unlock tables
-if((int)$usar_locktables)
-Db::getInstance()->execute('UNLOCK TABLES');
-
-// Si  resposta requerida DESACTIVADA esta cadena ignorase!
+Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
 ?>
 <HTML>
 <HEAD>

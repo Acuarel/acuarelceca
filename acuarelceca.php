@@ -32,8 +32,8 @@ class AcuarelCeca extends PaymentModule
 {
     const _PREFIX_ = 'ACUARELCECA_';
 
-    static $debug_enabled,
-    $LOGFILE;
+    /** @var bool */
+    static $debug_enabled;
 
     protected $_hooks = array(
         'actionAdminControllerSetMedia',
@@ -43,22 +43,26 @@ class AcuarelCeca extends PaymentModule
 
 
     /*
-    * Debug de clase
+    * Debug de clase → PrestaShopLogger (Avanzado → Logs)
     * Uso:   self::debug('error aqui');
+    *        self::debug('fallo grave', false, 3);
     */
-    static function debug($msg = "", $use_microtime = false){
-        if (static::$debug_enabled && $msg != "") {
-           $hora =  date("H:i:s.u");
-           if($use_microtime) $hora .=  " (" . microtime() . ")\r\n";
-           file_put_contents( self::$LOGFILE, $hora .' ' . $msg . "\r\n ", FILE_APPEND );
+    static function debug($msg = '', $use_microtime = false, $severity = 1){
+        // Severity >= 3 (errores): siempre a log PS, aunque el modo desarrollo esté off
+        if ($msg == '' || (!static::$debug_enabled && (int) $severity < 3)) {
+            return;
         }
+        if ($use_microtime) {
+            $msg .= ' (' . microtime() . ')';
+        }
+        PrestaShopLogger::addLog('[acuarelceca] ' . $msg, (int) $severity);
     }
 
     public function __construct()
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.6.1';
+        $this->version = '1.7.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -74,9 +78,6 @@ class AcuarelCeca extends PaymentModule
         $this->confirmUninstall = $this->l('Are you sure you want to delete Acuarel Ceca Payment ?');
         $this->path = $this->_path; // Protected polo visto, log uso unha public para os templates!
 
-        //  TO-DO: usar fecha para xerar diferentes logs, comprobando si none existe
-        $date = date('Y-m-d');
-        self::$LOGFILE = _PS_MODULE_DIR_ .  basename(__FILE__,'.php') . '/logs/debug_'.$date.'.log';
         self::$debug_enabled = (bool) Configuration::get(self::_PREFIX_.'DEBUG_ENABLED');
     }
 
@@ -124,13 +125,8 @@ class AcuarelCeca extends PaymentModule
         Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', '00000003');
         Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', '');
         Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', '');
-        Configuration::updateValue(self::_PREFIX_ . 'SHOW_AS_IFRAME', '0');
-        Configuration::updateValue(self::_PREFIX_ . 'IFRAME_WIDTH', '420');
         Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', 1);
-        Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', 1);
         Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', _PS_OS_PAYMENT_);
-        Configuration::updateValue(self::_PREFIX_ . 'LOCK_TABLES_MYSQL', 0);
-
 
         Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', 0);
@@ -161,9 +157,9 @@ class AcuarelCeca extends PaymentModule
             Configuration::deleteByName(self::_PREFIX_ . 'SHOW_AS_IFRAME');
             Configuration::deleteByName(self::_PREFIX_ . 'IFRAME_WIDTH');
             Configuration::deleteByName(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED');
-            Configuration::deleteByName(self::_PREFIX_ . 'REQUIRED_RESPONSE');
             Configuration::deleteByName(self::_PREFIX_ . 'ORDER_STATE_OK');
             Configuration::deleteByName(self::_PREFIX_ . 'LOCK_TABLES_MYSQL');
+            Configuration::deleteByName(self::_PREFIX_ . 'REQUIRED_RESPONSE');
 
             Configuration::deleteByName(self::_PREFIX_ . 'DEBUG_ENABLED');
             Configuration::deleteByName(self::_PREFIX_ . 'REMOVE_DATA');
@@ -176,6 +172,7 @@ class AcuarelCeca extends PaymentModule
     {
 
         $html = '';
+        $flash = '';
 
         if (Tools::getValue('submitUpdate')) {
 
@@ -198,40 +195,39 @@ class AcuarelCeca extends PaymentModule
             if (Tools::getValue('crypt_key_prod') == null) {
                 $this->_errors[] = $this->l('Production Crypt Key is empty.');
             }
-            Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', (int) (Tools::getValue('sandbox_mode')));
-            Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', (Tools::getValue('merchant_id')));
-            Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', (Tools::getValue('acquirer_bin')));
-            Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', (Tools::getValue('terminal_id')));
-            Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', (Tools::getValue('crypt_key_simulador')));
-            Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', (Tools::getValue('crypt_key_prod')));
-            Configuration::updateValue(self::_PREFIX_ . 'SHOW_AS_IFRAME', (Tools::getValue('show_as_iframe')));
-            Configuration::updateValue(self::_PREFIX_ . 'IFRAME_WIDTH', (Tools::getValue('iframe_width')));
-            Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', (Tools::getValue('repeat_orders_allowed')));
-            Configuration::updateValue(self::_PREFIX_ . 'REQUIRED_RESPONSE', (Tools::getValue('required_response')));
 
-            Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', (Tools::getValue('order_state_ok')));
-            Configuration::updateValue( self::_PREFIX_ . 'LOCK_TABLES_MYSQL',(Tools::getValue('lock_tables_mysql')));
-
-            Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', (Tools::getValue('debug_enabled')));
-            Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', (Tools::getValue('remove_data')));
-
-            if (!sizeof($this->_errors)) {
-
-                $html = $this->displayConfirmation($this->l('Settings updated'));
-
+            // Solo guardar si la validación pasa (evita TPV a medias)
+            if (!count($this->_errors)) {
+                Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', Tools::getValue('real_mode') ? 0 : 1);
+                Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', Tools::getValue('merchant_id'));
+                Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', Tools::getValue('acquirer_bin'));
+                Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', Tools::getValue('terminal_id'));
+                Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', Tools::getValue('crypt_key_simulador'));
+                Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', Tools::getValue('crypt_key_prod'));
+                Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', Tools::getValue('repeat_orders_allowed'));
+                Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', Tools::getValue('order_state_ok'));
+                Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', Tools::getValue('debug_enabled'));
+                Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', Tools::getValue('remove_data'));
+                $flash = $this->displayConfirmation($this->l('Settings updated'));
             } else {
                 $error_msg = '';
                 foreach ($this->_errors as $error) {
                     $error_msg .= $error . '<br />';
                 }
-
-                $html = $this->displayError($error_msg);
+                $flash = $this->displayError($error_msg);
             }
 
         }
 
-        $html .= $this->getInstructions();
+        // Aviso nativo PS al inicio si el TPV está en entorno real
+        if (!Configuration::get(self::_PREFIX_ . 'SANDBOX')) {
+            $html .= $this->displayWarning(
+                (string) $this->l('WARNING: the module is in REAL / production mode. Payments will be charged on the live CECA terminal.')
+            );
+        }
 
+        $html .= $flash;
+        $html .= $this->getInstructions();
         $html .= $this->renderForm();
 
         return $html;
@@ -272,24 +268,16 @@ class AcuarelCeca extends PaymentModule
     {
 
         $fields_values = array(
-            'sandbox_mode' => Configuration::get(self::_PREFIX_ . 'SANDBOX'),
+            'real_mode' => !Configuration::get(self::_PREFIX_ . 'SANDBOX'),
             'acquirer_bin' => Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN'),
             'merchant_id' => Configuration::get(self::_PREFIX_ . 'MERCHANT_ID'),
             'terminal_id' => Configuration::get(self::_PREFIX_ . 'TERMINAL_ID'),
             'crypt_key_simulador' => Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR'),
             'crypt_key_prod' => Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_PROD'),
-            'show_as_iframe' => Configuration::get(self::_PREFIX_ . 'SHOW_AS_IFRAME'),
-            'iframe_width' => Configuration::get(self::_PREFIX_ . 'IFRAME_WIDTH'),
             'repeat_orders_allowed' => Configuration::get(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED'),
-            'required_response' => Configuration::get(self::_PREFIX_ . 'REQUIRED_RESPONSE'),
-
             'order_state_ok' => Configuration::get(self::_PREFIX_ . 'ORDER_STATE_OK'),
-            'lock_tables_mysql'=> Configuration::get(self::_PREFIX_ . 'LOCK_TABLES_MYSQL'),
-
-
             'remove_data' => Configuration::get(self::_PREFIX_ . 'REMOVE_DATA'),
             'debug_enabled' => Configuration::get(self::_PREFIX_ . 'DEBUG_ENABLED'),
-
         );
         //var_dump($fields_values);
         return $fields_values;
@@ -348,18 +336,18 @@ class AcuarelCeca extends PaymentModule
 
                     array(
                         'type' => 'switch',
-                        'label' => $this->l('SandBox Mode'),
-                        'desc' => $this->l('If set to no, system will connect with REAL enviroment'),
-                        'name' => 'sandbox_mode', // Si false amosa true, e viceversa
+                        'label' => $this->l('Real / production mode'),
+                        'desc' => $this->l('If enabled, the module connects to the REAL CECA environment. If disabled (default), it uses the TEST environment.'),
+                        'name' => 'real_mode',
                         'is_bool' => true,
                         'values' => array(
                             array(
-                                'id' => 'active_on',
+                                'id' => 'real_mode_on',
                                 'value' => true,
                                 'label' => $this->l('Yes'),
                             ),
                             array(
-                                'id' => 'active_off',
+                                'id' => 'real_mode_off',
                                 'value' => false,
                                 'label' => $this->l('No'),
                             ),
@@ -367,78 +355,27 @@ class AcuarelCeca extends PaymentModule
                     ),
 
                     array(
-                        'col' => 2,
+                        'col' => 6,
                         'type' => 'text',
                         'required' => true,
                         'prefix' => '<i class="icon  icon-gear"></i>',
                         'name' => 'crypt_key_simulador',
-                        'label' => $this->l('Encription key'),
-                        'desc' => $this->l('TEST ENVIROMENT'),
-                        'hint' => $this->l('Data provided by your bank'),
-                        'class' => 'center',
+                        'label' => $this->l('Encryption key (HMAC)'),
+                        'desc' => $this->l('TEST: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters.'),
+                        'hint' => $this->l('HMAC key from comercios.ceca.es (typically 32 characters). The module uses SHA2 only if the key length is exactly 8.'),
+                        'class' => 'acuarelceca-crypt-key',
                     ),
 
                     array(
-                        'col' => 2,
+                        'col' => 6,
                         'type' => 'text',
                         'required' => true,
                         'prefix' => '<i class="icon  icon-gear"></i>',
                         'name' => 'crypt_key_prod',
-                        'label' => $this->l('Encription key'),
-                        'desc' => $this->l('PRODUCTION ENVIROMENT'),
-                        'hint' => $this->l('Data provided by your bank'),
-                        'class' => 'center',
-                    ),
-
-                    array(
-                        'type' => 'switch',
-                        'label' => $this->l('Required Response'),
-                        'desc' => $this->l('If Required Response is set to ON in the CECABANK terminal.'),
-                        'name' => 'required_response', // Si false amosa true, e viceversa
-                        'is_bool' => true,
-                        'values' => array(
-                            array(
-                                'id' => 'active_on',
-                                'value' => true,
-                                'label' => $this->l('Yes'),
-                            ),
-                            array(
-                                'id' => 'active_off',
-                                'value' => false,
-                                'label' => $this->l('No'),
-                            ),
-                        ),
-                    ),
-
-                    array(
-                        'type' => 'switch',
-                        'label' => $this->l('iFrame Mode'),
-                        'desc' => $this->l('If set to no, system will open TPV on new window'),
-                        'name' => 'show_as_iframe', // Si false amosa true, e viceversa
-                        'is_bool' => true,
-                        'values' => array(
-                            array(
-                                'id' => 'active_on',
-                                'value' => true,
-                                'label' => $this->l('Yes'),
-                            ),
-                            array(
-                                'id' => 'active_off',
-                                'value' => false,
-                                'label' => $this->l('No'),
-                            ),
-                        ),
-                    ),
-
-                    array(
-                        'col' => 1,
-                        'type' => 'text',
-                        'required' => true,
-                        'prefix' => '<i class="icon  icon-gear"></i>',
-                        'name' => 'iframe_width',
-                        'label' => $this->l('iFrame Width'),
-                        'hint' => $this->l('Only in case iframe mode on'),
-                        'class' => 'center',
+                        'label' => $this->l('Encryption key (HMAC)'),
+                        'desc' => $this->l('PRODUCTION: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters.'),
+                        'hint' => $this->l('HMAC key from comercios.ceca.es (typically 32 characters). The module uses SHA2 only if the key length is exactly 8.'),
+                        'class' => 'acuarelceca-crypt-key',
                     ),
 
                 ),
@@ -511,26 +448,6 @@ class AcuarelCeca extends PaymentModule
 
                     array(
                         'type' => 'switch',
-                        'label' => $this->l('Usr Lock tables MySQL'),
-                        'desc' => $this->l('* Experimental!!!'),
-                        'name' => 'lock_tables_mysql', // Si false amosa true, e viceversa
-                        'is_bool' => true,
-                        'values' => array(
-                            array(
-                                'id' => 'lock_tables_mysql_on',
-                                'value' => true,
-                                'label' => $this->l('Yes'),
-                            ),
-                            array(
-                                'id' => 'lock_tables_mysql_off',
-                                'value' => false,
-                                'label' => $this->l('No'),
-                            ),
-                        ),
-                    ),
-
-                    array(
-                        'type' => 'switch',
                         'label' => $this->l('Remove on uninstall'),
                         'desc' => $this->l('Delete data on uninstall.'),
                         'name' => 'remove_data', // Si false amosa true, e viceversa
@@ -552,9 +469,7 @@ class AcuarelCeca extends PaymentModule
                     array(
                         'type' => 'switch',
                         'label' => $this->l('Development Mode'),
-                        'desc' => sprintf('%s <b>%s</b>',
-                            $this->l('If enabled, sistem will log errors and results on txt file in .'),
-                            $this->path . 'logs/' ),
+                        'desc' => $this->l('If enabled, the module will write messages to PrestaShop logs (Advanced Parameters > Logs).'),
                         'name' => 'debug_enabled', // Si false amosa true, e viceversa
                         'is_bool' => true,
                         'values' => array(
@@ -592,9 +507,14 @@ class AcuarelCeca extends PaymentModule
             'path' => $this->_path,
         ));
         return $this->context->smarty->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/instructions.tpl');
-        //return $this->context->smarty->fetch(_PS_MODULE_DIR_ . $this->name . '/views/templates/admin/instructions.tpl');
     }
 
+    /**
+     * Opción de pago en checkout.
+     *
+     * @param array $params Datos del hook (incluye 'cart')
+     * @return string|void
+     */
     public function hookPayment($params)
     {
         /*
@@ -661,39 +581,241 @@ class AcuarelCeca extends PaymentModule
         }
     }
 
-    private static function getCryptKey()
+    /**
+     * Clave de cifrado activa (sandbox o producción).
+     *
+     * @return string
+     */
+    public static function getCryptKey()
     {
         if (Configuration::get(self::_PREFIX_ . 'SANDBOX')) {
-            return Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR');
-        } else {
-            return Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_PROD');
+            return trim((string) Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR'));
+        }
+        return trim((string) Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_PROD'));
+    }
+
+    /**
+     * Tipo de cifrado CECA según longitud de clave (8 chars → SHA2, resto → HMAC).
+     *
+     * @return string SHA2|HMAC
+     */
+    public static function getCifrado()
+    {
+        return (strlen(self::getCryptKey()) === 8) ? 'SHA2' : 'HMAC';
+    }
+
+    /**
+     * Normaliza IDs CECA a la longitud fija del manual (padding izquierda con 0).
+     *
+     * @param string $value
+     * @param int $length
+     * @return string
+     */
+    public static function padCecaId($value, $length)
+    {
+        return str_pad((string) $value, (int) $length, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Calcula firma CECA (SHA2 hex o HMAC Base64), misma lógica que Cecabank\Client::makeHash.
+     *
+     * @param string $message Cadena sin la clave (MerchantID+… o datos ACS, etc.)
+     * @param string $numOperacion Necesario para derivar clave HMAC
+     * @param bool $replace Normalizar &amp; en la cadena (URLs)
+     * @return string
+     */
+    private static function makeCecaHash($message, $numOperacion, $replace = true)
+    {
+        $cryptKey = self::getCryptKey();
+        $cifrado = self::getCifrado();
+        $cadena = $cryptKey . $message;
+        if ($replace) {
+            $cadena = str_replace(array('&amp;', '#038;'), array('&', ''), $cadena);
         }
 
+        if ($cifrado === 'HMAC') {
+            $key3des = base64_decode($cryptKey);
+            if ($key3des === false || $key3des === '') {
+                self::debug('Clave HMAC no es Base64 válido', false, 3);
+                return '';
+            }
+            $blockSize = 8;
+            $numOperacion = (string) $numOperacion;
+            $remainder = strlen($numOperacion) % $blockSize;
+            $padded = $numOperacion;
+            if ($remainder !== 0) {
+                $padded .= str_repeat("\0", $blockSize - $remainder);
+            }
+            $iv = str_repeat("\0", 8);
+            $hmacKey = openssl_encrypt(
+                $padded,
+                'des-ede3-cbc',
+                $key3des,
+                OPENSSL_RAW_DATA | OPENSSL_ZERO_PADDING,
+                $iv
+            );
+            if ($hmacKey === false) {
+                self::debug('Fallo al derivar clave HMAC (3DES)', false, 3);
+                return '';
+            }
+            return base64_encode(hash_hmac('sha256', $cadena, $hmacKey, true));
+        }
+
+        return hash('sha256', $cadena);
     }
 
+    /**
+     * Firma de envío al TPV (formulario de compra).
+     *
+     * @param string $orderId Num_operacion
+     * @param string $importe Importe en céntimos
+     * @param string $tipoMondea Código moneda CECA (ej. 978)
+     * @param string $exponente Exponente (normalmente 2)
+     * @param string $urlOK URL retorno OK
+     * @param string $urlNOK URL retorno NOK
+     * @return string
+     */
     public static function getFirma($orderId, $importe, $tipoMondea, $exponente, $urlOK, $urlNOK)
     {
-        //Clave_encriptacion+MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe+Tipo Moneda+Exponente+'SHA2'+URL_OK+URL_NOK
-
-        $cryptKey = self::getCryptKey();
-        $merchantId = Configuration::get(self::_PREFIX_ . 'MERCHANT_ID');
-        $acquirerBIN = Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN');
-        $terminalId = Configuration::get(self::_PREFIX_ . 'TERMINAL_ID');
-        //self::debug($cryptKey.$merchantId.$acquirerBIN.$terminalId.$orderId.$importe.$tipoMondea.$exponente.'SHA2'.$urlOK.$urlNOK);
-        return hash('sha256', $cryptKey . $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . 'SHA2' . $urlOK . $urlNOK);
+        // MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe+TipoMoneda+Exponente+Cifrado+URL_OK+URL_NOK
+        $merchantId = self::padCecaId(Configuration::get(self::_PREFIX_ . 'MERCHANT_ID'), 9);
+        $acquirerBIN = self::padCecaId(Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN'), 10);
+        $terminalId = self::padCecaId(Configuration::get(self::_PREFIX_ . 'TERMINAL_ID'), 8);
+        $orderId = (string) $orderId;
+        $cifrado = self::getCifrado();
+        $message = $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . $cifrado . $urlOK . $urlNOK;
+        return self::makeCecaHash($message, $orderId, true);
     }
 
-    public static function getFirmaIPN($orderId, $importe, $tipoMondea, $exponente, $referencia)
+    /**
+     * Firma de validación IPN (comunicación online).
+     * Manual CECA: Clave+MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe(12)+TipoMoneda+Exponente+Referencia
+     *
+     * @param string $orderId Num_operacion
+     * @param string $importe Importe en céntimos (se normaliza a 12 dígitos)
+     * @param string $tipoMondea Código moneda CECA
+     * @param string $exponente Exponente
+     * @param string $referencia Referencia CECA
+     * @param string|null $merchantId Si null, usa configuración del módulo
+     * @param string|null $acquirerBIN Si null, usa configuración del módulo
+     * @param string|null $terminalId Si null, usa configuración del módulo
+     * @return string
+     */
+    public static function getFirmaIPN($orderId, $importe, $tipoMondea, $exponente, $referencia, $merchantId = null, $acquirerBIN = null, $terminalId = null)
     {
-        //Clave_encriptacion+MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe+TipoMoneda+Exponente+Referencia
-        //Clave_encriptacion+MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe+TipoMoneda+Exponente+Referencia
+        if ($merchantId === null) {
+            $merchantId = Configuration::get(self::_PREFIX_ . 'MERCHANT_ID');
+        }
+        if ($acquirerBIN === null) {
+            $acquirerBIN = Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN');
+        }
+        if ($terminalId === null) {
+            $terminalId = Configuration::get(self::_PREFIX_ . 'TERMINAL_ID');
+        }
+        $merchantId = self::padCecaId($merchantId, 9);
+        $acquirerBIN = self::padCecaId($acquirerBIN, 10);
+        $terminalId = self::padCecaId($terminalId, 8);
+        $orderId = (string) $orderId;
+        $importe = (string) $importe;
+        $message = $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . $referencia;
+        return self::makeCecaHash($message, $orderId, true);
+    }
+
+    /**
+     * Valida firma IPN como Cecabank\Client::checkTransaction (POST tal cual + HMAC),
+     * con variantes de padding/importe y SHA2 por si el terminal aún firma a la antigua.
+     *
+     * @return bool
+     */
+    public static function checkFirmaIPN($firmaRecibida, $orderId, $importe, $tipoMondea, $exponente, $referencia, $merchantId, $acquirerBIN, $terminalId)
+    {
+        $firmaRecibida = str_replace(' ', '+', trim((string) $firmaRecibida));
+        $orderId = (string) $orderId;
+        $tipoMondea = (string) $tipoMondea;
+        $exponente = (string) $exponente;
+        $referencia = trim((string) $referencia);
+
+        $importes = array_values(array_unique(array(
+            (string) $importe,
+            str_pad((string) ((int) $importe), 12, '0', STR_PAD_LEFT),
+            (string) ((int) $importe),
+        )));
+
+        $idSets = array(
+            // Cliente oficial: valores del POST sin normalizar
+            array((string) $merchantId, (string) $acquirerBIN, (string) $terminalId),
+            array(
+                self::padCecaId($merchantId, 9),
+                self::padCecaId($acquirerBIN, 10),
+                self::padCecaId($terminalId, 8),
+            ),
+            array(
+                self::padCecaId(Configuration::get(self::_PREFIX_ . 'MERCHANT_ID'), 9),
+                self::padCecaId(Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN'), 10),
+                self::padCecaId(Configuration::get(self::_PREFIX_ . 'TERMINAL_ID'), 8),
+            ),
+        );
 
         $cryptKey = self::getCryptKey();
-        $merchantId = Configuration::get(self::_PREFIX_ . 'MERCHANT_ID');
-        $acquirerBIN = Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN');
-        $terminalId = Configuration::get(self::_PREFIX_ . 'TERMINAL_ID');
+        $candidatas = array();
 
-        return hash('sha256', $cryptKey . $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . $referencia);
+        foreach ($idSets as $ids) {
+            foreach ($importes as $imp) {
+                $message = $ids[0] . $ids[1] . $ids[2] . $orderId . $imp . $tipoMondea . $exponente . $referencia;
+
+                // HMAC (cliente oficial Cecabank; replace=false: IPN no lleva URLs)
+                $hmac = self::makeCecaHash($message, $orderId, false);
+                if ($hmac !== '') {
+                    $candidatas[] = $hmac;
+                    if (hash_equals($hmac, $firmaRecibida)) {
+                        self::debug('IPN firma OK (HMAC) importe=' . $imp);
+                        return true;
+                    }
+                }
+
+                // SHA2 hex (manual clásico)
+                $sha2hex = hash('sha256', $cryptKey . $message);
+                $candidatas[] = $sha2hex;
+                if (hash_equals($sha2hex, $firmaRecibida)) {
+                    self::debug('IPN firma OK (SHA2-hex) importe=' . $imp);
+                    return true;
+                }
+
+                // SHA2 en Base64 (misma longitud 44 que HMAC; por si CECA lo envía así)
+                $sha2b64 = base64_encode(hash('sha256', $cryptKey . $message, true));
+                $candidatas[] = $sha2b64;
+                if (hash_equals($sha2b64, $firmaRecibida)) {
+                    self::debug('IPN firma OK (SHA2-b64) importe=' . $imp);
+                    return true;
+                }
+            }
+        }
+
+        // Ayuda diagnóstico: primera candidata HMAC vs recibida (sin volcar firma completa)
+        if (!empty($candidatas[0])) {
+            self::debug(
+                'IPN firma calc_head=' . Tools::substr($candidatas[0], 0, 8)
+                . ' recv_head=' . Tools::substr($firmaRecibida, 0, 8)
+                . ' calc_len=' . strlen($candidatas[0])
+                . ' recv_len=' . strlen($firmaRecibida),
+                false,
+                3
+            );
+        }
+
+        return false;
+    }
+
+    /**
+     * Firma del campo datos_acs_20 (cliente oficial: makeHash; con HMAC usa HMAC, no SHA2 hex).
+     *
+     * @param string $datosAcs20 Valor Base64 de datos_acs_20
+     * @param string $numOperacion Num_operacion
+     * @return string
+     */
+    public static function getFirmaAcs20($datosAcs20, $numOperacion)
+    {
+        return self::makeCecaHash((string) $datosAcs20, (string) $numOperacion, false);
     }
 
     public function checkCurrency($cart)

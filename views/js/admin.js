@@ -29,6 +29,32 @@ CECA_ADMIN = {
 
 		});
 
+		// Copiar URL IPN al portapapeles
+		$('#acuarelceca-info').on('click', '.acuarelceca-copy-url', function(e){
+			e.preventDefault();
+			var $btn = $(this);
+			var url = $.trim($('#acuarelceca-url-ipn').text());
+			var labelOrig = $btn.html();
+			var titleOk = $btn.attr('data-copied') || 'OK';
+
+			var done = function(){
+				$btn.addClass('acuarelceca-copied');
+				$btn.html('<i class="icon-ok"></i> ' + titleOk);
+				window.setTimeout(function(){
+					$btn.removeClass('acuarelceca-copied');
+					$btn.html(labelOrig);
+				}, 1500);
+			};
+
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(url).then(done).catch(function(){
+					CECA_ADMIN._copyFallback(url, done);
+				});
+			} else {
+				CECA_ADMIN._copyFallback(url, done);
+			}
+		});
+
 		$('.enviaredsys').on('click', function(e){
 			e.preventDefault();
 
@@ -89,6 +115,19 @@ CECA_ADMIN = {
 		campo.bind( 'click focus' , function( ) {
 	  		$( this ).removeClass( 'errorBg' );
 		} );
+	},
+
+	_copyFallback : function(url, done){
+		var $tmp = $('<input type="text">').css({position: 'fixed', left: '-9999px'}).val(url);
+		$('body').append($tmp);
+		$tmp[0].select();
+		try {
+			document.execCommand('copy');
+			if (typeof done === 'function') {
+				done();
+			}
+		} catch (err) {}
+		$tmp.remove();
 	},
 }
 

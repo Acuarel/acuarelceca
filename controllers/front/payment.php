@@ -7,6 +7,8 @@
 
 /**
  * @since 1.5.0
+ *
+ * @property AcuarelCeca $module
  */
 class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
 {
@@ -36,7 +38,7 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             $url_tpvv = Configuration::get(AcuarelCeca::_PREFIX_ . 'URL_TPVV_PROD');
         }
 
-        $cartProducts = "";
+        $cartProducts = '';
         foreach ($products as $product) {
             $cartProducts .= '- ' . $product['name'];
             if (isset($product['attributes']) && $product['attributes'] != '') {
@@ -45,43 +47,86 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
                     $cartProducts .= ' - ' . $attribute;
                 }
             }
-
-            $cartProducts .= "<br/><br/>";
-
+            $cartProducts .= '<br/><br/>';
         }
 
-        $amount = (float) ($cart->getOrderTotal(true, Cart::BOTH)) * 100;
+        // Importe siempre entero en céntimos (evita errores de firma por float)
+        $amount = sprintf('%d', (int) round((float) $cart->getOrderTotal(true, Cart::BOTH) * 100));
         $tipoMondea = '978';
         $exponente = '2';
-        $urlOK = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/resultRedirect.php?result=0&cartId=' . $idCart . (Configuration::get(AcuarelCeca::_PREFIX_ . 'SHOW_AS_IFRAME') == 1 ? '&content_only=1' : '');
-        $urlNOK = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/resultRedirect.php?result=1&cartId=' . $idCart . (Configuration::get(AcuarelCeca::_PREFIX_ . 'SHOW_AS_IFRAME') == 1 ? '&content_only=1' : '');
+        $urlOK = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/resultRedirect.php?result=0&cartId=' . $idCart;
+        $urlNOK = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/resultRedirect.php?result=1&cartId=' . $idCart;
 
-        // Repeat payment with same idCart?
         if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED')) {
             $idorder = $idCart . $this->module->xeneraString(6);
         } else {
             $idorder = $idCart;
         }
 
+        $cifrado = AcuarelCeca::getCifrado();
+        $idorder = (string) $idorder;
+        $merchantId = AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'MERCHANT_ID'), 9);
+        $acquirerBin = AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'ACQUIRER_BIN'), 10);
+        $terminalId = AcuarelCeca::padCecaId(Configuration::get(AcuarelCeca::_PREFIX_ . 'TERMINAL_ID'), 8);
         $firma = AcuarelCeca::getFirma($idorder, $amount, $tipoMondea, $exponente, $urlOK, $urlNOK);
-        // Display all and exit
+
+        AcuarelCeca::debug(
+            'Pago CECA cifrado=' . $cifrado
+            . ' key_len=' . strlen(AcuarelCeca::getCryptKey())
+            . ' num_op=' . $idorder
+            . ' importe=' . $amount
+            . ' firma_len=' . strlen($firma)
+        );
+
+        // Idioma CECA según ISO del carrito
+        $idiomaCeca = '1';
+        switch ($locale) {
+            case 'ca':
+                $idiomaCeca = '2';
+                break;
+            case 'eu':
+                $idiomaCeca = '3';
+                break;
+            case 'gl':
+                $idiomaCeca = '4';
+                break;
+            case 'en':
+                $idiomaCeca = '6';
+                break;
+            case 'fr':
+                $idiomaCeca = '7';
+                break;
+            case 'de':
+                $idiomaCeca = '8';
+                break;
+            case 'pt':
+                $idiomaCeca = '9';
+                break;
+            case 'it':
+                $idiomaCeca = '10';
+                break;
+            default:
+                $idiomaCeca = '1';
+                break;
+        }
+
         $this->context->smarty->assign(array(
             'id_cart' => $idCart,
             'url_tpvv' => $url_tpvv,
-            'MerchantID' => Configuration::get(AcuarelCeca::_PREFIX_ . 'MERCHANT_ID'),
-            'AcquirerBIN' => Configuration::get(AcuarelCeca::_PREFIX_ . 'ACQUIRER_BIN'),
-            'TerminalID' => Configuration::get(AcuarelCeca::_PREFIX_ . 'TERMINAL_ID'),
-            'frameWidth' => Configuration::get(AcuarelCeca::_PREFIX_ . 'IFRAME_WIDTH'),
+            'MerchantID' => $merchantId,
+            'AcquirerBIN' => $acquirerBin,
+            'TerminalID' => $terminalId,
             'url_OK' => $urlOK,
             'url_NOK' => $urlNOK,
             'Firma' => $firma,
+            'Cifrado' => $cifrado,
             'orderId' => $idorder,
             'Importe' => $amount,
             'TipoMoneda' => $tipoMondea,
             'Exponente' => $exponente,
+            'Idioma' => $idiomaCeca,
             'locale' => $locale,
             'cart_products' => $cartProducts,
-            'showInIframe' => (Configuration::get(AcuarelCeca::_PREFIX_ . 'SHOW_AS_IFRAME') == 1),
             'path' => $this->module->path,
         ));
 
