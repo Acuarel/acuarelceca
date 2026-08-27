@@ -1,0 +1,22 @@
+# Stubs IDE para acuarelceca (PrestaShop 1.6)
+
+Solo para Intelephense / linter. NO se cargan en runtime ni deben desplegarse al remoto.
+
+## Diseño
+
+Los stubs son **autocontenidos** (no hacen `extends XxxCore`). Así Intelephense no depende de indexar todo `httpdocs/classes`.
+
+## Duplicados
+
+Si también está activo `.vscode/intelephense/prestashop-aliases.php` del workspace (con `extends *Core`), pueden aparecer avisos de símbolo duplicado. En ese caso:
+
+1. Preferir estos stubs del módulo en `includePaths` (van primero), o
+2. Quitar del includePath de Intelephense la carpeta `.vscode/intelephense` mientras editas este módulo, o
+3. Ampliar estos stubs y no cargar los del workspace.
+
+## Regenerar
+
+1. Buscar clases PS usadas en el módulo.
+2. Añadir firmas mínimas en `prestashop-aliases.php`.
+3. Constantes en `prestashop-constants.php`.
+4. Recargar ventana / reiniciar Intelephense: Command Palette → `Intelephense: Index workspace`.
