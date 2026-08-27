@@ -22,6 +22,7 @@
                     <li>{l s='[1]Encryption key:[/1] use the current HMAC key (32 characters). The old 8-character SHA2 key is no longer valid for migrated terminals.' tags=['<strong>'] mod='acuarelceca'}</li>
                 </ul>
             </li>
+            <li>{l s='3. Enable Bizum / Google Pay in the CECA merchant console before activating them in this module.' mod='acuarelceca'}</li>
         </ol>
 
         <h6>{l s='Remember that for your TPV to work properly you must configure the SSL protocol Prestashop through' mod='acuarelceca'} {$smarty.capture.link_prefs}</h6>

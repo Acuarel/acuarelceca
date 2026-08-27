@@ -3,7 +3,7 @@
 * 2007-2016 Acuarel Lab
 *
 *}
-{capture name=path}<a href="{$link->getPageLink('order.php', true)}">{l s='Processing Payment....' mod='acuarelceca'}</a><span class="navigation-pipe">{$navigationPipe}</span>{l s='Credit card payment' mod='acuarelceca'}{/capture}
+{capture name=path}<a href="{$link->getPageLink('order.php', true)}">{l s='Processing Payment....' mod='acuarelceca'}</a><span class="navigation-pipe">{$navigationPipe}</span>{l s='CECA payment' mod='acuarelceca'}{/capture}
 <h1 id="cart_title">{l s='Connecting...' mod='acuarelceca'}</h1>
 <div id="payment-wrapper">
     <img src="{$path}/img/loader.gif" id="loder-img"/>
@@ -22,6 +22,11 @@
     <input name="Exponente" type="hidden" value="{$Exponente|escape:'html':'UTF-8'}">
     <input name="Pago_soportado" type="hidden" value="SSL">
     <input name="Idioma" type="hidden" value="{$Idioma|escape:'html':'UTF-8'}">
+    {if isset($ceca_post_extra) && $ceca_post_extra|@count}
+    {foreach from=$ceca_post_extra key=fieldName item=fieldValue}
+    <input name="{$fieldName|escape:'html':'UTF-8'}" type="hidden" value="{$fieldValue|escape:'html':'UTF-8'}">
+    {/foreach}
+    {/if}
     </form>
     <script>jQuery('#conexionceca').submit();</script>
 </div>

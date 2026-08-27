@@ -27,6 +27,22 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             Tools::redirect('index.php?controller=order');
         }
 
+        $cecaMethod = Tools::getValue('ceca_method', 'card');
+        if (!AcuarelCeca::isPaymentMethodEnabled($cecaMethod)) {
+            Tools::redirect('index.php?controller=order');
+        }
+
+        // Para identificar el método en IPN / pedido (tarea 5).
+        // Cookie: útil en front; Configuration por cart: necesaria en IPN (POST de CECA sin cookie).
+        $this->context->cookie->acuarelceca_method = $cecaMethod;
+        $this->context->cookie->write();
+        Configuration::updateValue(
+            AcuarelCeca::_PREFIX_ . 'CART_METHOD_' . (int) $cart->id,
+            $cecaMethod
+        );
+
+        $cecaPostExtra = AcuarelCeca::getPaymentMethodPostFields($cecaMethod);
+
         $products = $cart->getProducts();
         $locale = Language::getIsoById($cart->id_lang);
         $sandbox_mode = Configuration::get(AcuarelCeca::_PREFIX_ . 'SANDBOX');
@@ -72,6 +88,7 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
 
         AcuarelCeca::debug(
             'Pago CECA cifrado=' . $cifrado
+            . ' metodo=' . $cecaMethod
             . ' key_len=' . strlen(AcuarelCeca::getCryptKey())
             . ' num_op=' . $idorder
             . ' importe=' . $amount
@@ -128,6 +145,8 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             'locale' => $locale,
             'cart_products' => $cartProducts,
             'path' => $this->module->path,
+            'ceca_method' => $cecaMethod,
+            'ceca_post_extra' => $cecaPostExtra,
         ));
 
         $this->context->controller->addCSS($this->module->path . '/views/css/public.css');

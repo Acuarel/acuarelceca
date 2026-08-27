@@ -37,6 +37,7 @@ class AcuarelCeca extends PaymentModule
 
     protected $_hooks = array(
         'actionAdminControllerSetMedia',
+        'displayAdminAfterHeader',
         'payment',
         'paymentReturn',
     );
@@ -62,7 +63,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '1.7.0';
+        $this->version = '2.0.3';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -131,6 +132,12 @@ class AcuarelCeca extends PaymentModule
         Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', 1);
         Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', 0);
 
+        // Métodos independientes (2.0): tarjeta ON; resto OFF
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_CARD', 1);
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_BIZUM', 0);
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_GOOGLEPAY', 0);
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_APPLEPAY', 0);
+
         return true;
     }
 
@@ -163,6 +170,10 @@ class AcuarelCeca extends PaymentModule
 
             Configuration::deleteByName(self::_PREFIX_ . 'DEBUG_ENABLED');
             Configuration::deleteByName(self::_PREFIX_ . 'REMOVE_DATA');
+            Configuration::deleteByName(self::_PREFIX_ . 'ENABLE_CARD');
+            Configuration::deleteByName(self::_PREFIX_ . 'ENABLE_BIZUM');
+            Configuration::deleteByName(self::_PREFIX_ . 'ENABLE_GOOGLEPAY');
+            Configuration::deleteByName(self::_PREFIX_ . 'ENABLE_APPLEPAY');
         }
 
         return true;
@@ -170,54 +181,11 @@ class AcuarelCeca extends PaymentModule
 
     public function getContent()
     {
+        if (Tools::getValue('acuarelceca_ajax') === '1') {
+            $this->processAjaxConfigSave();
+        }
 
         $html = '';
-        $flash = '';
-
-        if (Tools::getValue('submitUpdate')) {
-
-            if (Tools::getValue('merchant_id') == null) {
-                $this->_errors[] = $this->l('Merchant ID is required.');
-            }
-
-            if (Tools::getValue('acquirer_bin') == null) {
-                $this->_errors[] = $this->l('Acquirer BIN is required.');
-            }
-
-            if (Tools::getValue('terminal_id') == null) {
-                $this->_errors[] = $this->l('Terminal ID is required (default 00000003).');
-            }
-
-            if (Tools::getValue('crypt_key_simulador') == null) {
-                $this->_errors[] = $this->l('Simulation Crypt Key is empty.');
-            }
-
-            if (Tools::getValue('crypt_key_prod') == null) {
-                $this->_errors[] = $this->l('Production Crypt Key is empty.');
-            }
-
-            // Solo guardar si la validación pasa (evita TPV a medias)
-            if (!count($this->_errors)) {
-                Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', Tools::getValue('real_mode') ? 0 : 1);
-                Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', Tools::getValue('merchant_id'));
-                Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', Tools::getValue('acquirer_bin'));
-                Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', Tools::getValue('terminal_id'));
-                Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', Tools::getValue('crypt_key_simulador'));
-                Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', Tools::getValue('crypt_key_prod'));
-                Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', Tools::getValue('repeat_orders_allowed'));
-                Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', Tools::getValue('order_state_ok'));
-                Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', Tools::getValue('debug_enabled'));
-                Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', Tools::getValue('remove_data'));
-                $flash = $this->displayConfirmation($this->l('Settings updated'));
-            } else {
-                $error_msg = '';
-                foreach ($this->_errors as $error) {
-                    $error_msg .= $error . '<br />';
-                }
-                $flash = $this->displayError($error_msg);
-            }
-
-        }
 
         // Aviso nativo PS al inicio si el TPV está en entorno real
         if (!Configuration::get(self::_PREFIX_ . 'SANDBOX')) {
@@ -226,42 +194,139 @@ class AcuarelCeca extends PaymentModule
             );
         }
 
-        $html .= $flash;
         $html .= $this->getInstructions();
         $html .= $this->renderForm();
 
         return $html;
     }
 
+    /**
+     * Guardado AJAX de un bloque de configuración (tpv | methods | extra).
+     */
+    protected function processAjaxConfigSave()
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $this->_errors = array();
+        $section = (string) Tools::getValue('acuarelceca_section');
+
+        switch ($section) {
+            case 'tpv':
+                $this->validateAndSaveTpvSettings();
+                break;
+            case 'methods':
+                $this->savePaymentMethodsSettings();
+                break;
+            case 'extra':
+                $this->saveExtraSettings();
+                break;
+            default:
+                die(Tools::jsonEncode(array(
+                    'success' => false,
+                    'message' => $this->l('Unknown configuration block.'),
+                )));
+        }
+
+        if (count($this->_errors)) {
+            die(Tools::jsonEncode(array(
+                'success' => false,
+                'message' => implode('<br />', $this->_errors),
+            )));
+        }
+
+        die(Tools::jsonEncode(array(
+            'success' => true,
+            'message' => $this->l('Settings updated'),
+        )));
+    }
+
+    /**
+     * Valida y guarda ajustes TPV CECA.
+     */
+    protected function validateAndSaveTpvSettings()
+    {
+        if (Tools::getValue('merchant_id') == null || Tools::getValue('merchant_id') === '') {
+            $this->_errors[] = $this->l('Merchant ID is required.');
+        }
+        if (Tools::getValue('acquirer_bin') == null || Tools::getValue('acquirer_bin') === '') {
+            $this->_errors[] = $this->l('Acquirer BIN is required.');
+        }
+        if (Tools::getValue('terminal_id') == null || Tools::getValue('terminal_id') === '') {
+            $this->_errors[] = $this->l('Terminal ID is required (default 00000003).');
+        }
+        if (Tools::getValue('crypt_key_simulador') == null || Tools::getValue('crypt_key_simulador') === '') {
+            $this->_errors[] = $this->l('Simulation Crypt Key is empty.');
+        }
+        if (Tools::getValue('crypt_key_prod') == null || Tools::getValue('crypt_key_prod') === '') {
+            $this->_errors[] = $this->l('Production Crypt Key is empty.');
+        }
+
+        if (count($this->_errors)) {
+            return;
+        }
+
+        Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', Tools::getValue('real_mode') ? 0 : 1);
+        Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', Tools::getValue('merchant_id'));
+        Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', Tools::getValue('acquirer_bin'));
+        Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', Tools::getValue('terminal_id'));
+        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', Tools::getValue('crypt_key_simulador'));
+        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', Tools::getValue('crypt_key_prod'));
+    }
+
+    /**
+     * Guarda switches de métodos de pago.
+     */
+    protected function savePaymentMethodsSettings()
+    {
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_CARD', (int) Tools::getValue('enable_card'));
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_BIZUM', (int) Tools::getValue('enable_bizum'));
+        Configuration::updateValue(self::_PREFIX_ . 'ENABLE_GOOGLEPAY', (int) Tools::getValue('enable_googlepay'));
+    }
+
+    /**
+     * Guarda ajustes adicionales del módulo.
+     */
+    protected function saveExtraSettings()
+    {
+        Configuration::updateValue(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED', (int) Tools::getValue('repeat_orders_allowed'));
+        Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_OK', Tools::getValue('order_state_ok'));
+        Configuration::updateValue(self::_PREFIX_ . 'DEBUG_ENABLED', (int) Tools::getValue('debug_enabled'));
+        Configuration::updateValue(self::_PREFIX_ . 'REMOVE_DATA', (int) Tools::getValue('remove_data'));
+    }
+
     public function renderForm()
     {
-
-        $helper = new HelperForm();
-        $helper->show_toolbar = true;
-        $helper->table = $this->table; // SERÁ PS_CONFIGURATION CHAVAL
-        $lang = new Language((int) Configuration::get('PS_LANG_DEFAULT'));
-        $helper->default_form_language = $lang->id; //$this->context->anguage->id
-        $helper->allow_employee_form_lang =
-        Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG') ? Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG') : 0;
-
-        $this->fields_form = array();
-
-        $helper->identifier = $this->identifier; // indice de this->table, neste caso  id_configuration
-
-        //$helper->submit_action = 'submitUpdate'; //
-        $helper->currentIndex = $this->context->link->getAdminLink('AdminModules', false) . '&configure=' . $this->name . '&tab_module=' . $this->tab . '&module_name=' . $this->name;
-        $helper->token = Tools::getAdminTokenLite('AdminModules');
-
-        //$helper->token = Tools::getAdminTokenLite( 'AdminAcuarelPosConfig' ); // redundante pois uso TRUE en getAdminLink
-
-        $helper->tpl_vars = array(
-            'fields_value' => $this->getFormsValues(),
-            'languages' => $this->context->controller->getLanguages(),
-            'id_language' => $this->context->language->id,
+        $html = '';
+        $forms = array(
+            $this->getFormAjustesTPVFields(),
+            $this->getFormMetodosPagoFields(),
+            $this->getFormAjustesModuloFields(),
         );
 
-        return $helper->generateForm(array($this->getFormAjustesTPVFields(), $this->getFormAjustesModuloFields())); //
-        //return $helper->generateForm( array( $this->getFormPreferenciasFields(), $this->getFormClientesFields(), $this->getFormWarehousesFields() ) );
+        foreach ($forms as $index => $formDefinition) {
+            $helper = new HelperForm();
+            $helper->show_toolbar = ($index === 0);
+            $helper->table = $this->table;
+            $lang = new Language((int) Configuration::get('PS_LANG_DEFAULT'));
+            $helper->default_form_language = $lang->id;
+            $helper->allow_employee_form_lang = Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG')
+                ? Configuration::get('PS_BO_ALLOW_EMPLOYEE_FORM_LANG')
+                : 0;
+            $helper->identifier = $this->identifier;
+            $helper->currentIndex = $this->context->link->getAdminLink('AdminModules', false)
+                . '&configure=' . $this->name
+                . '&tab_module=' . $this->tab
+                . '&module_name=' . $this->name;
+            $helper->token = Tools::getAdminTokenLite('AdminModules');
+            $helper->first_call = ($index === 0);
+            $helper->tpl_vars = array(
+                'fields_value' => $this->getFormsValues(),
+                'languages' => $this->context->controller->getLanguages(),
+                'id_language' => $this->context->language->id,
+            );
+            $html .= $helper->generateForm(array($formDefinition));
+        }
+
+        return $html;
     }
 
     public function getFormsValues()
@@ -278,6 +343,9 @@ class AcuarelCeca extends PaymentModule
             'order_state_ok' => Configuration::get(self::_PREFIX_ . 'ORDER_STATE_OK'),
             'remove_data' => Configuration::get(self::_PREFIX_ . 'REMOVE_DATA'),
             'debug_enabled' => Configuration::get(self::_PREFIX_ . 'DEBUG_ENABLED'),
+            'enable_card' => Configuration::get(self::_PREFIX_ . 'ENABLE_CARD'),
+            'enable_bizum' => Configuration::get(self::_PREFIX_ . 'ENABLE_BIZUM'),
+            'enable_googlepay' => Configuration::get(self::_PREFIX_ . 'ENABLE_GOOGLEPAY'),
         );
         //var_dump($fields_values);
         return $fields_values;
@@ -292,7 +360,7 @@ class AcuarelCeca extends PaymentModule
 
         return array(
             'form' => array(
-
+                'id_form' => 'acuarelceca_form_tpv',
                 'legend' => array(
                     'title' => $this->l('CECA TPV Settings'),
                     'icon' => 'icon-credit-card',
@@ -381,11 +449,226 @@ class AcuarelCeca extends PaymentModule
                 ),
                 'submit' => array(
                     'title' => $this->l('Save'),
-                    'name' => 'submitUpdate', // ou se queres no helper:::>> $helper->submit_action = 'submitAcuarelPosConfig'; //
-
+                    'name' => 'submitAcuarelcecaTpv',
                 ),
             ),
         );
+    }
+
+    /**
+     * Formulario BO: activar métodos de pago independientes en checkout.
+     */
+    protected function getFormMetodosPagoFields()
+    {
+        $switchValues = array(
+            array(
+                'id' => 'active_on',
+                'value' => true,
+                'label' => $this->l('Yes'),
+            ),
+            array(
+                'id' => 'active_off',
+                'value' => false,
+                'label' => $this->l('No'),
+            ),
+        );
+
+        return array(
+            'form' => array(
+                'id_form' => 'acuarelceca_form_methods',
+                'legend' => array(
+                    'title' => $this->l('Payment methods'),
+                    'icon' => 'icon-money',
+                ),
+                'description' => $this->l('Activate each CECA payment method in checkout. You must also enable them in the CECA merchant console.'),
+                'input' => array(
+                    array(
+                        'type' => 'switch',
+                        'label' => $this->l('Enable card payment'),
+                        'name' => 'enable_card',
+                        'is_bool' => true,
+                        'values' => $switchValues,
+                    ),
+                    array(
+                        'type' => 'switch',
+                        'label' => $this->l('Enable Bizum payment'),
+                        'name' => 'enable_bizum',
+                        'is_bool' => true,
+                        'values' => $switchValues,
+                    ),
+                    array(
+                        'type' => 'switch',
+                        'label' => $this->l('Enable Google Pay payment'),
+                        'name' => 'enable_googlepay',
+                        'is_bool' => true,
+                        'values' => $switchValues,
+                    ),
+                ),
+                'submit' => array(
+                    'title' => $this->l('Save'),
+                    'name' => 'submitAcuarelcecaMethods',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * ¿Hay al menos un método CECA activo en BO?
+     *
+     * @return bool
+     */
+    public static function hasAnyPaymentMethodEnabled()
+    {
+        foreach (self::getPaymentMethodsDefinition() as $def) {
+            if ((bool) Configuration::get(self::_PREFIX_ . $def['config'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Definición de métodos de pago (config BO + campos extra al TPV).
+     *
+     * @return array
+     */
+    protected static function getPaymentMethodsDefinition()
+    {
+        return array(
+            'card' => array(
+                'config' => 'ENABLE_CARD',
+                'post' => array(),
+                'css' => 'acuarel-ceca-card',
+            ),
+            'bizum' => array(
+                'config' => 'ENABLE_BIZUM',
+                'post' => array('inicioBizum' => '1'),
+                'css' => 'acuarel-ceca-bizum',
+            ),
+            'googlepay' => array(
+                'config' => 'ENABLE_GOOGLEPAY',
+                'post' => array('inicioGoogle' => '1'),
+                'css' => 'acuarel-ceca-googlepay',
+            ),
+        );
+    }
+
+    /**
+     * ¿Está activo y es válido el método indicado?
+     *
+     * @param string $methodId
+     * @return bool
+     */
+    public static function isPaymentMethodEnabled($methodId)
+    {
+        $defs = self::getPaymentMethodsDefinition();
+        if (!isset($defs[$methodId])) {
+            return false;
+        }
+        return (bool) Configuration::get(self::_PREFIX_ . $defs[$methodId]['config']);
+    }
+
+    /**
+     * Campos ocultos extra del formulario CECA según método.
+     *
+     * @param string $methodId
+     * @return array
+     */
+    public static function getPaymentMethodPostFields($methodId)
+    {
+        $defs = self::getPaymentMethodsDefinition();
+        if (!isset($defs[$methodId])) {
+            return array();
+        }
+        return $defs[$methodId]['post'];
+    }
+
+    /**
+     * Etiqueta del método para el pedido (payment_method en BO).
+     * La IPN es server-to-server: no hay cookie del cliente; se usa CART_METHOD_{id}.
+     *
+     * @param string $methodId card|bizum|googlepay|…
+     * @return string
+     */
+    public static function getPaymentMethodOrderLabel($methodId)
+    {
+        $labels = array(
+            'card' => 'CECA tarjeta',
+            'bizum' => 'CECA Bizum',
+            'googlepay' => 'CECA Google Pay',
+            'applepay' => 'CECA Apple Pay',
+        );
+        if ($methodId === '' || $methodId === null || !isset($labels[$methodId])) {
+            return 'CECA';
+        }
+        return $labels[$methodId];
+    }
+
+    /**
+     * Métodos activos para mostrar en checkout.
+     *
+     * @return array
+     */
+    protected function getCheckoutPaymentMethods()
+    {
+        $labels = array(
+            'card' => $this->l('Pay with your credit/debit card'),
+            'bizum' => $this->l('Pay with Bizum'),
+            'googlepay' => $this->l('Pay with Google Pay'),
+        );
+        $methods = array();
+        foreach (self::getPaymentMethodsDefinition() as $id => $def) {
+            if (!(bool) Configuration::get(self::_PREFIX_ . $def['config'])) {
+                continue;
+            }
+            $methods[] = array(
+                'id' => $id,
+                'label' => $labels[$id],
+                'css' => $def['css'],
+                'url' => $this->context->link->getModuleLink(
+                    $this->name,
+                    'payment',
+                    array('ceca_method' => $id),
+                    true
+                ),
+            );
+        }
+        return $methods;
+    }
+
+    /**
+     * Aviso BO cuando no hay ningún método de pago activo.
+     *
+     * @return string
+     */
+    protected function renderNoPaymentMethodsWarning()
+    {
+        $configureUrl = $this->context->link->getAdminLink('AdminModules', true)
+            . '&configure=' . $this->name
+            . '&tab_module=' . $this->tab
+            . '&module_name=' . $this->name;
+
+        return $this->displayWarning(
+            $this->l('Acuarel CECA: no payment method is enabled. Customers cannot pay with CECA.')
+            . ' <a href="' . htmlspecialchars($configureUrl, ENT_QUOTES, 'UTF-8') . '">'
+            . $this->l('Configure module')
+            . '</a>'
+        );
+    }
+
+    /**
+     * Aviso en todo el backoffice (debajo del header, dentro del contenido).
+     * No usar displayBackOfficeTop: en PS 1.6 se renderiza dentro de la barra nav.
+     *
+     * @param array $params
+     * @return string
+     */
+    public function hookDisplayAdminAfterHeader($params)
+    {
+        if (!$this->active || self::hasAnyPaymentMethodEnabled()) {
+            return '';
+        }
+        return $this->renderNoPaymentMethodsWarning();
     }
 
     /**
@@ -403,7 +686,7 @@ class AcuarelCeca extends PaymentModule
 
         return array(
             'form' => array(
-
+                'id_form' => 'acuarelceca_form_extra',
                 'legend' => array(
                     'title' => $this->l('Extra Settings'),
                     'icon' => 'icon-cogs',
@@ -489,8 +772,7 @@ class AcuarelCeca extends PaymentModule
                 ),
                 'submit' => array(
                     'title' => $this->l('Save'),
-                    'name' => 'submitUpdate', // ou se queres no helper:::>> $helper->submit_action = 'submitAcuarelPosConfig'; //
-
+                    'name' => 'submitAcuarelcecaExtra',
                 ),
             ),
         );
@@ -530,11 +812,6 @@ class AcuarelCeca extends PaymentModule
             return;
         }
 
-        $this->context->smarty->assign(array(
-            'this_path' => $this->_path,
-            'module_dir' => _MODULE_DIR_,
-        ));
-
         $flag = false;
         $allowedCurrencies = $this->getCurrency((int) $params['cart']->id_currency);
         foreach ($allowedCurrencies as $allowedCurrency) {
@@ -545,9 +822,15 @@ class AcuarelCeca extends PaymentModule
         }
 
         if ($flag) {
+            $paymentMethods = $this->getCheckoutPaymentMethods();
+            if (empty($paymentMethods)) {
+                return;
+            }
+            $this->context->smarty->assign(array(
+                'ceca_payment_methods' => $paymentMethods,
+            ));
             $this->context->controller->addCSS($this->path . '/views/css/public.css');
-            $tpl = 'payment.tpl';
-            return $this->display(__FILE__, $tpl);
+            return $this->display(__FILE__, 'payment.tpl');
         }
     }
 
@@ -578,6 +861,14 @@ class AcuarelCeca extends PaymentModule
             $this->context->controller->addCSS($this->_path . 'views/css/acuarel-efectos.css'); // Comúns
             $this->context->controller->addCSS($this->_path . 'views/css/admin.css');
             $this->context->controller->addJS($this->_path . 'views/js/admin.js');
+            Media::addJsDef(array(
+                'acuarelceca_admin_forms' => array(
+                    'acuarelceca_form_tpv' => 'tpv',
+                    'acuarelceca_form_methods' => 'methods',
+                    'acuarelceca_form_extra' => 'extra',
+                ),
+                'acuarelceca_admin_msg_error' => $this->l('Could not save settings. Please try again.'),
+            ));
         }
     }
 

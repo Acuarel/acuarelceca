@@ -109,6 +109,7 @@ if (!$gotLock) {
 
 if ($cart->OrderExists()) {
     AcuarelCeca::debug('IPN idempotente: pedido ya existe para cart ' . $orderId . ' (Ref: ' . $referencia . ')');
+    Configuration::deleteByName(AcuarelCeca::_PREFIX_ . 'CART_METHOD_' . (int) $orderId);
     Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
     die('<HTML><HEAD><TITLE>Respuesta correcta a la comunicación ON-LINE</TITLE></HEAD><BODY>$*$OKY$*$</BODY></HTML>');
 }
@@ -118,7 +119,16 @@ if (!AcuarelValidate::checkStock($cart)) {
     AcuarelValidate::dieWithMsg(3);
 }
 
+// Método elegido en checkout (Configuration por cart; cookie solo si existiera en este request)
+$methodConfigKey = AcuarelCeca::_PREFIX_ . 'CART_METHOD_' . (int) $orderId;
+$cecaMethod = Configuration::get($methodConfigKey);
+if (!$cecaMethod && isset(Context::getContext()->cookie->acuarelceca_method)) {
+    $cecaMethod = Context::getContext()->cookie->acuarelceca_method;
+}
+$paymentMethodLabel = AcuarelCeca::getPaymentMethodOrderLabel($cecaMethod);
+
 $mensaje = "DATOS RELEVANTES\n";
+$mensaje .= 'Metodo: ' . $paymentMethodLabel . "\n";
 $mensaje .= 'Precio: ' . $amount . "\n";
 $mensaje .= 'Order: ' . $orderId . "\n";
 $mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
@@ -146,13 +156,15 @@ $acuarelceca->validateOrder(
     (int) $orderId,
     $order_estado_ok,
     (float) $cart->getOrderTotal(true, Cart::BOTH),
-    $acuarelceca->displayName,
+    $paymentMethodLabel,
     $mensaje,
     array(),
     null,
     false,
     $cart->secure_key
 );
+
+Configuration::deleteByName($methodConfigKey);
 
 Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
 ?>

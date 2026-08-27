@@ -5,7 +5,19 @@ h4.page-subtitle{
 	font-weight: bold;
 }
 
-/* Clave HMAC (~32 chars): más ancha que fixed-width-xxl (250px) del tema BO */
+/* Espacio entre los 3 bloques de configuración (formularios separados) */
+form#acuarelceca_form_tpv,
+form#configuration_form {
+    margin-bottom: 0;
+}
+
+form#acuarelceca_form_methods,
+form#configuration_form_1,
+form#acuarelceca_form_extra,
+form#configuration_form_2 {
+    margin-top: 18px;
+}
+
 .bootstrap input.acuarelceca-crypt-key {
 	width: 100%;
 	max-width: 36em;

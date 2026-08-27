@@ -2,34 +2,28 @@ CECA_ADMIN = {
 	_debugmode : false,
 
 	run : function(){
-
-		this.initConsole( );
-
-		this.defineEventListeners(); // Setea listeners varios
-
+		this.initConsole();
+		this.defineEventListeners();
 		debug('Run finished');
-
-
 	},
 
+	initConsole : function(){
+		if (typeof debug === 'function') {
+			return;
+		}
+		if (this._debugmode) {
+			window.debug = console.log.bind(window.console);
+		} else {
+			window.debug = function(){};
+		}
+	},
 
-    initConsole : function(){
-        if (typeof "debug" == 'function')return;
-        if ( this._debugmode )
-            window.debug = console.log.bind(window.console);
-        else
-            window.debug = function(){}
-    },
-
-    defineEventListeners : function(){
-
-		$('#acuarelceca-info .panel-heading').on('click', function(e){
+	defineEventListeners : function(){
+		$('#acuarelceca-info .panel-heading').on('click', function(){
 			$('#acuarelceca-info div.toggle').slideToggle();
 			$('#acuarelceca-info .panel-heading span').toggleClass('oculta');
-
 		});
 
-		// Copiar URL IPN al portapapeles
 		$('#acuarelceca-info').on('click', '.acuarelceca-copy-url', function(e){
 			e.preventDefault();
 			var $btn = $(this);
@@ -55,66 +49,116 @@ CECA_ADMIN = {
 			}
 		});
 
-		$('.enviaredsys').on('click', function(e){
-			e.preventDefault();
+		CECA_ADMIN.bindAjaxConfigForms();
+	},
 
-			if(CECA_ADMIN.validaForm()){
-				$('#isacuarelsubmit').val(1);
-				// GoGoGoGoGoGoGoGo!
-				$( "#module_form" )[0].submit();
-			}else{
-				alert(acuarelredsys_translate.errors_on_form);
-				//alert('epa');
+	/**
+	 * Cada bloque HelperForm en PS 1.6 no respeta id_form del módulo;
+	 * enlazamos por el name del botón Guardar (submitAcuarelceca*).
+	 */
+	bindAjaxConfigForms : function(){
+		var sectionByButton = {
+			submitAcuarelcecaTpv: 'tpv',
+			submitAcuarelcecaMethods: 'methods',
+			submitAcuarelcecaExtra: 'extra'
+		};
+
+		$('form.defaultForm').each(function(){
+			var $form = $(this);
+			var section = null;
+
+			$.each(sectionByButton, function(btnName, sec){
+				if ($form.find('[name="' + btnName + '"]').length) {
+					section = sec;
+					return false;
+				}
+			});
+
+			if (!section) {
+				return;
+			}
+
+			$form.off('submit.acuarelceca').on('submit.acuarelceca', function(e){
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				CECA_ADMIN.submitConfigForm($form, section);
+				return false;
+			});
+
+			$form.find('[name^="submitAcuarelceca"]').off('click.acuarelceca').on('click.acuarelceca', function(e){
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				$form.trigger('submit.acuarelceca');
+				return false;
+			});
+		});
+	},
+
+	submitConfigForm : function($form, section){
+		var $btn = $form.find('[name^="submitAcuarelceca"]').first();
+		if (!$btn.length) {
+			$btn = $form.find('button[type="submit"], input[type="submit"]').first();
+		}
+
+		var btnHtml = $btn.is('button') ? $btn.html() : $btn.val();
+		var data = $form.serializeArray();
+
+		data.push({name: 'acuarelceca_ajax', value: '1'});
+		data.push({name: 'acuarelceca_section', value: section});
+
+		if ($btn.prop('disabled')) {
+			return;
+		}
+
+		$btn.prop('disabled', true);
+		if ($btn.is('button')) {
+			$btn.html('<i class="icon-refresh icon-spin"></i>');
+		}
+
+		$.ajax({
+			url: window.location.href,
+			type: 'POST',
+			dataType: 'json',
+			data: $.param(data),
+			success: function(resp){
+				if (resp && resp.success) {
+					if (typeof showSuccessMessage === 'function') {
+						showSuccessMessage(resp.message);
+					} else {
+						alert(resp.message);
+					}
+				} else {
+					var msg = (resp && resp.message)
+						? resp.message
+						: (typeof acuarelceca_admin_msg_error !== 'undefined'
+							? acuarelceca_admin_msg_error
+							: 'Error');
+					if (typeof showErrorMessage === 'function') {
+						showErrorMessage(msg);
+					} else {
+						alert(msg);
+					}
+				}
+			},
+			error: function(){
+				var msg = (typeof acuarelceca_admin_msg_error !== 'undefined')
+					? acuarelceca_admin_msg_error
+					: 'Error';
+				if (typeof showErrorMessage === 'function') {
+					showErrorMessage(msg);
+				} else {
+					alert(msg);
+				}
+			},
+			complete: function(){
+				$btn.prop('disabled', false);
+				if ($btn.is('button')) {
+					$btn.html(btnHtml);
+				} else {
+					$btn.val(btnHtml);
+				}
 			}
 		});
-
-    },
-
-	/*
-		Prevalidation before submit
-	*/
-	validaForm :function(){
-		var correcto = false,
-		valor = null;
-
-		if( !$('#merchant_name').val()) {
-			CECA_ADMIN._resaltaCampoBind('#merchant_name');
-
-		}else if( !$('#merchant_code').val()) {
-			CECA_ADMIN._resaltaCampoBind('#merchant_code');
-
-		}else if( !$('#terminal_id').val()) {
-			CECA_ADMIN._resaltaCampoBind('#terminal_id');
-
-		}else if( $('#real_mode_off').is(':checked') &&  !$('#key_sim').val()) {
-			CECA_ADMIN._resaltaCampoBind('#key_sim');
-
-		}else if( $('#real_mode_on').is(':checked') &&  !$('#key_prod').val()) {
-			CECA_ADMIN._resaltaCampoBind('#key_prod');
-
-
-		}else correcto = true;
-
-		debug('correcto: ' + correcto);
-		return correcto;
-	},
-
-
-	_resaltaCampo : function ( params ){
-		var campo;
-		if ( typeof params.campo == "object" )campo = params.campo;
-		else campo = $( params );
-		campo.addClass( "errorBg" );
-	},
-
-	_resaltaCampoBind : function ( params ){
-		var campo;
-		if ( typeof params.campo == "object" )campo = params.campo;
-		else campo = $( params );
-		campo.addClass( "errorBg" );
-		campo.bind( 'click focus' , function( ) {
-	  		$( this ).removeClass( 'errorBg' );
-		} );
 	},
 
 	_copyFallback : function(url, done){
@@ -128,12 +172,9 @@ CECA_ADMIN = {
 			}
 		} catch (err) {}
 		$tmp.remove();
-	},
-}
+	}
+};
 
-// Evento onload
-jQuery( document ).ready( function( $ ) {
-
+jQuery(document).ready(function(){
 	CECA_ADMIN.run();
-
 });

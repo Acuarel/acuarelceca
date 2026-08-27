@@ -1,22 +1,29 @@
 # Stubs IDE para acuarelceca (PrestaShop 1.6)
 
-Solo para Intelephense / linter. NO se cargan en runtime ni deben desplegarse al remoto.
+Solo para Intelephense / linter cuando el modulo se abre FUERA de este repo.
+NO se cargan en runtime ni deben desplegarse al remoto.
 
-## Diseño
+## En el workspace pdv16.lan
 
-Los stubs son **autocontenidos** (no hacen `extends XxxCore`). Así Intelephense no depende de indexar todo `httpdocs/classes`.
+NO usar estos stubs. El workspace ya tiene el core PS 1.6 y alias reales:
 
-## Duplicados
+    .vscode/intelephense/prestashop-aliases.php   (class Foo extends FooCore)
+    .vscode/intelephense/prestashop-constants.php
 
-Si también está activo `.vscode/intelephense/prestashop-aliases.php` del workspace (con `extends *Core`), pueden aparecer avisos de símbolo duplicado. En ese caso:
+`intelephense.files.exclude` ignora `**/.ide-stubs/**` para que estas clases
+incompletas NO tapen ModuleCore / PaymentModuleCore / etc.
 
-1. Preferir estos stubs del módulo en `includePaths` (van primero), o
-2. Quitar del includePath de Intelephense la carpeta `.vscode/intelephense` mientras editas este módulo, o
-3. Ampliar estos stubs y no cargar los del workspace.
+Si Intelephense sigue quejandose de tipos PS: Command Palette →
+`Intelephense: Index workspace`.
 
-## Regenerar
+## Si editas el modulo aislado (sin el core)
 
-1. Buscar clases PS usadas en el módulo.
-2. Añadir firmas mínimas en `prestashop-aliases.php`.
+Estos stubs autocontenidos (sin `extends XxxCore`) evitan depender de indexar
+todo `httpdocs/classes`. Ampliar firmas aqui solo en ese escenario.
+
+## Regenerar (modulo aislado)
+
+1. Buscar clases PS usadas en el modulo.
+2. Anadir firmas minimas en `prestashop-aliases.php`.
 3. Constantes en `prestashop-constants.php`.
-4. Recargar ventana / reiniciar Intelephense: Command Palette → `Intelephense: Index workspace`.
+4. Recargar ventana / reiniciar Intelephense.
