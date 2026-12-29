@@ -40,6 +40,7 @@ class AcuarelCeca extends PaymentModule
         'displayAdminAfterHeader',
         'payment',
         'paymentReturn',
+        'actionValidateOrder',
     );
 
 
@@ -63,7 +64,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '2.0.3';
+        $this->version = '2.1.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -96,7 +97,63 @@ class AcuarelCeca extends PaymentModule
                 return false;
             }
         }
+        if (!$this->createPendingOrderState()) {
+            self::debug('Error creando estado pendiente CECA');
+            return false;
+        }
         return $this->defaultValues(); // trivial!
+    }
+
+    /**
+     * Crea o reutiliza el estado «Pendiente de pago CECA» y guarda su id.
+     * Público: también lo llama el upgrade.
+     *
+     * @return bool
+     */
+    public function createPendingOrderState()
+    {
+        // Reutilizar si ya existe (reinstalación / upgrade) para no duplicarlo
+        $id_order_state = (int) Db::getInstance()->getValue(
+            'SELECT `id_order_state`
+            FROM `' . _DB_PREFIX_ . 'order_state`
+            WHERE `module_name` = \'' . pSQL($this->name) . '\'
+            AND `deleted` = 0'
+        );
+
+        if ($id_order_state <= 0) {
+            $order_state = new OrderState();
+            $order_state->name = array();
+            foreach (Language::getLanguages(false) as $language) {
+                if (isset($language['iso_code']) && $language['iso_code'] === 'gl') {
+                    $order_state->name[(int) $language['id_lang']] = 'Pendente de pagamento CECA';
+                } else {
+                    $order_state->name[(int) $language['id_lang']] = 'Pendiente de pago CECA';
+                }
+            }
+            $order_state->color = '#F0AD4E';
+            $order_state->module_name = $this->name;
+            $order_state->unremovable = true;
+            $order_state->send_email = false;
+            $order_state->invoice = false;
+            $order_state->logable = false;
+            $order_state->paid = false;
+            $order_state->shipped = false;
+            $order_state->delivery = false;
+            $order_state->hidden = false;
+            $order_state->pdf_invoice = false;
+            $order_state->pdf_delivery = false;
+
+            if (!$order_state->add() || !(int) $order_state->id) {
+                return false;
+            }
+            $id_order_state = (int) $order_state->id;
+        }
+
+        if (!Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_PENDING', $id_order_state)) {
+            return false;
+        }
+
+        return true;
     }
 
     public static function getIdShop()
@@ -165,6 +222,7 @@ class AcuarelCeca extends PaymentModule
             Configuration::deleteByName(self::_PREFIX_ . 'IFRAME_WIDTH');
             Configuration::deleteByName(self::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED');
             Configuration::deleteByName(self::_PREFIX_ . 'ORDER_STATE_OK');
+            Configuration::deleteByName(self::_PREFIX_ . 'ORDER_STATE_PENDING');
             Configuration::deleteByName(self::_PREFIX_ . 'LOCK_TABLES_MYSQL');
             Configuration::deleteByName(self::_PREFIX_ . 'REQUIRED_RESPONSE');
 
@@ -862,6 +920,34 @@ class AcuarelCeca extends PaymentModule
                 'acuarelceca_admin_msg_error' => $this->l('Could not save settings. Please try again.'),
             ));
         }
+    }
+
+    /**
+     * Evita el correo order_conf al crear un pedido en «Pendiente de pago CECA».
+     *
+     * @param array $params
+     */
+    public function hookActionValidateOrder($params)
+    {
+        if (!isset($params['order'], $params['orderStatus'], $params['customer'])) {
+            return;
+        }
+
+        $id_pending = (int) Configuration::get(self::_PREFIX_ . 'ORDER_STATE_PENDING');
+        if ($id_pending <= 0) {
+            return;
+        }
+        if ($params['order']->module !== $this->name) {
+            return;
+        }
+        if ((int) $params['orderStatus']->id !== $id_pending) {
+            return;
+        }
+
+        // Vaciar el email solo en memoria: validateOrder() pasa este mismo objeto
+        // y comprueba Validate::isEmail() justo antes de enviar order_conf.
+        // Quien llame a validateOrder() debe restaurar después el email del cliente en el contexto.
+        $params['customer']->email = '';
     }
 
     /**
