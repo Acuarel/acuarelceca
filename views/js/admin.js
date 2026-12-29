@@ -3,8 +3,25 @@ CECA_ADMIN = {
 
 	run : function(){
 		this.initConsole();
+		this.relabelRealModeSwitch();
 		this.defineEventListeners();
 		debug('Run finished');
+	},
+
+	/**
+	 * form.tpl pinta Yes/No fijos; aquí se muestran Real / Pruebas.
+	 */
+	relabelRealModeSwitch : function(){
+		if (typeof acuarelceca_mode_real === 'undefined' || typeof acuarelceca_mode_test === 'undefined') {
+			return;
+		}
+		var $on = $('label[for="real_mode_on"]');
+		var $off = $('label[for="real_mode_off"]');
+		if (!$on.length || !$off.length) {
+			return;
+		}
+		$on.text(acuarelceca_mode_real);
+		$off.text(acuarelceca_mode_test);
 	},
 
 	initConsole : function(){

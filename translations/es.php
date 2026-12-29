@@ -18,8 +18,10 @@ $_MODULE['<{acuarelceca}prestashop>acuarelceca_229a7ec501323b94db7ff3157a7623c9'
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_7d55c5dc5727fd5bccbbc38ef0934fa8'] = 'Información proporcionada por su banco.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_f642c37324f865b5d27bd38a831f1702'] = 'Terminal ID';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_d5811e92b80a8ec6aa2605248d94e396'] = 'Información proporcionada por su banco.';
-$_MODULE['<{acuarelceca}prestashop>acuarelceca_b3dc75923c34a7a9764abc2657432f5c'] = 'Modo real / producción';
-$_MODULE['<{acuarelceca}prestashop>acuarelceca_c4a7403717ef68e31c0604e57e5724f5'] = 'Si está activo, el módulo se conecta al entorno REAL de CECA. Si está desactivado (por defecto), usa el entorno de PRUEBAS.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_650be61892bf690026089544abbd9d26'] = 'Modo';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_7f80fcc452c2f1ed2bb51b39d0864df1'] = 'Real';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_0cbc6611f5540bd0809a388dc95a615b'] = 'Pruebas';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_5116a4616ae077abc8124f57c4629226'] = 'Real: los pagos se cobran en el terminal real de CECA. Pruebas: entorno de pruebas de CECA, sin cobros reales.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_6ae8d3f8f41c535ef24940adebd1efca'] = 'ATENCIÓN: el módulo está en modo REAL / producción. Los cobros se realizarán de forma REAL';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_93cba07454f06a4a960172bbd6e2a435'] = 'Si';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_bafd7322c6e97d25b6299b5d6fe8920b'] = 'No';

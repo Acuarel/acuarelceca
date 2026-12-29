@@ -45,7 +45,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
   - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
 
-- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; falta commit del 3 y probar en la tienda
+- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; falta probar en la tienda
   - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
   - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
   - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
@@ -55,8 +55,8 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [~] **Comprobar el stock al pulsar pagar (`payment.php`):** si no hay, volver al proceso de compra sin ir a CECA (2026-12-29, 1035520; falta probar en la tienda).
     - [~] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
     - [~] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
-    - [~] **Pago fallido (`result.php`):** pasar el pedido a «Error en el pago», lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente. Hecho y revisado (2026-12-29, 2.3.0); falta commit y probar en la tienda.
-    - [~] **Pago abandonado:** pasar a «Error en el pago» con una tarea programada los pedidos que sigan pendientes pasados 15 minutos (decidido, 2026-12-29). Hecho y revisado (2026-12-29, 2.3.0); falta commit y probar en la tienda.
+    - [~] **Pago fallido (`result.php`):** pasar el pedido a «Error en el pago», lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente. Hecho (2026-12-29, a07563a); falta probar en la tienda.
+    - [~] **Pago abandonado:** pasar a «Error en el pago» con una tarea programada los pedidos que sigan pendientes pasados 15 minutos (decidido, 2026-12-29). Hecho (2026-12-29, a07563a); falta probar en la tienda.
     - [~] **Pago que llega con el pedido ya cancelado:** pasarlo a pagado, que vuelve a descontar el stock, y registrar un aviso para revisarlo. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
     - [~] **Página de vuelta (`result.php`):** el pedido ya existe siempre, así que solo se muestra como pagado si lo está. Si no ha llegado la IPN, se muestra la página de pago pendiente. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
   - **A tener en cuenta:**
@@ -119,6 +119,13 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
 - [ ] **#12: Actualizar el plan de compatibilidad** — Baja
   - **Dónde:** `PLAN-compatibilidad-ceca.md`.
   - **Problema:** da por hechos `datos_acs_20` (3DS2) y `fechaTope`, pero el formulario de la v2.0.3 no los envía.
+
+- [~] **#14: Interruptor de modo «Real / Pruebas»** — Baja. Hecho y revisado (2026-12-29); falta commit y verlo en el backoffice
+  - **Dónde:** `acuarelceca.php:485` y `views/js/admin.js`.
+  - **Problema:** la etiqueta «Modo real / producción» con Sí o No se entiende peor que ver directamente el modo.
+  - **Solución:** etiqueta «Modo» y los textos «Real» y «Pruebas» en el interruptor. La plantilla de PrestaShop tiene fijos «Sí» y «No», así que se cambian desde `admin.js`, que el módulo ya carga. Los textos se pasan con `Media::addJsDef()`, en `hookActionAdminControllerSetMedia()`, para poder traducirlos. Sin overrides ni funciones PHP nuevas.
+  - No cambia el valor que se guarda. Actualizar la descripción, `es.php` y `gl.php`.
+  - **Probar:** el interruptor muestra el modo activo, se guarda bien y sigue igual al recargar. Los demás interruptores siguen con «Sí» y «No».
 
 ## Validación
 

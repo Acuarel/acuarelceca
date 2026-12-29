@@ -482,8 +482,8 @@ class AcuarelCeca extends PaymentModule
 
                     array(
                         'type' => 'switch',
-                        'label' => $this->l('Real / production mode'),
-                        'desc' => $this->l('If enabled, the module connects to the REAL CECA environment. If disabled (default), it uses the TEST environment.'),
+                        'label' => $this->l('Mode'),
+                        'desc' => $this->l('Real: payments are charged on the live CECA terminal. Test: CECA test environment, no real charges.'),
                         'name' => 'real_mode',
                         'is_bool' => true,
                         'values' => array(
@@ -940,6 +940,8 @@ class AcuarelCeca extends PaymentModule
                     'acuarelceca_form_extra' => 'extra',
                 ),
                 'acuarelceca_admin_msg_error' => $this->l('Could not save settings. Please try again.'),
+                'acuarelceca_mode_real' => $this->l('Real'),
+                'acuarelceca_mode_test' => $this->l('Test'),
             ));
         }
     }
