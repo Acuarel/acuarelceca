@@ -1020,6 +1020,13 @@ class AcuarelCeca extends PaymentModule
      */
     public static function checkFirmaIPN($firmaRecibida, $orderId, $importe, $tipoMondea, $exponente, $referencia, $merchantId, $acquirerBIN, $terminalId)
     {
+        $cryptKey = self::getCryptKey();
+        // Sin clave no hay secreto: cualquiera podría firmar la IPN
+        if ($cryptKey === '') {
+            self::debug('IPN rechazada: no hay clave configurada para el entorno activo', false, 3);
+            return false;
+        }
+
         $firmaRecibida = str_replace(' ', '+', trim((string) $firmaRecibida));
         $orderId = (string) $orderId;
         $tipoMondea = (string) $tipoMondea;
@@ -1047,7 +1054,6 @@ class AcuarelCeca extends PaymentModule
             ),
         );
 
-        $cryptKey = self::getCryptKey();
         $candidatas = array();
 
         foreach ($idSets as $ids) {

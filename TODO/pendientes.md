@@ -1,0 +1,106 @@
+# Pendientes — acuarelceca
+
+Tareas concretas y listas para hacerse, ordenadas por prioridad. Lo que aún hay que decidir está en [mejoras.md](mejoras.md).
+
+Origen: revisión del código de la v2.0.3 (2026-12-29). Los fallos se han encontrado leyendo el código; no se han reproducido en una tienda. Los números de línea son los de esa versión.
+
+Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha y commit).
+
+## Seguridad y cobros (antes de usarlo en producción)
+
+- [~] **#1: La página de resultado entrega la clave de otros clientes** — Crítica. Hecho, revisado y commiteado (2026-12-29, 17ccf57); falta confirmar la prueba
+  - **Dónde:** `controllers/front/result.php:38-54`.
+  - **Problema:** con `result=0` y cualquier `cartId`, redirige a la confirmación del pedido con el `secure_key` del cliente en la URL, sin comprobar de quién es el carrito. Los `cartId` son consecutivos. Con esa clave y el `id_order`, que va en la misma URL, `PdfInvoiceController` permite descargar la factura sin iniciar sesión (nombre, dirección y compra).
+  - **Solución:** redirigir solo si el pedido es del cliente de la sesión (`$order->id_customer == $this->context->customer->id`). Si no, mostrar `resultPending.tpl` sin datos del pedido.
+  - **Probar** (no hace falta pagar nada; vale cualquier pedido que ya exista):
+    1. Copiar el nuevo `controllers/front/result.php` a la tienda donde se prueba, con el módulo instalado y activo.
+    2. En el backoffice, en Clientes → Carritos de compra, buscar un carrito que ya tenga pedido y apuntar su ID.
+    3. [ ] En una ventana de incógnito, sin iniciar sesión, abrir `https://TIENDA/modules/acuarelceca/resultRedirect.php?result=0&cartId=ID`. **Bien:** sale la página «Resultado del pago», que dice que el pedido aún no está registrado, y la dirección no contiene `key=`. **Mal:** la dirección contiene `key=`, o se acaba en la página de iniciar sesión.
+    4. [ ] Iniciar sesión como el cliente de ese pedido y abrir la misma dirección. **Bien:** sale la confirmación del pedido, o el historial de pedidos si se pagó con otro método.
+
+- [~] **#2: La IPN acepta firmas sin clave configurada** — Crítica. Hecho, probado por el agente y revisado (2026-12-29); falta commit
+  - **Dónde:** `acuarelceca.php:1021` (`checkFirmaIPN`).
+  - **Problema:** si la clave del entorno activo está vacía, se compara con un SHA-256 calculado sin secreto, que cualquiera puede generar. Afecta al módulo instalado y activo pero sin configurar: permitiría crear pedidos pagados falsos.
+  - **Solución:** devolver `false` al principio si `getCryptKey()` está vacía, y registrarlo en el log.
+  - **Probar:** con la clave vacía, una IPN firmada con SHA-256 sin clave devuelve KO y no crea pedido.
+
+- [ ] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Hacer junto con #6
+  - **Dónde:** `ipn.php:155-165`.
+  - **Problema:** no se compara el importe cobrado con el del pedido, ni se comprueba la moneda. Un pedido puede quedar pagado por un importe que no se ha cobrado.
+  - **Solución:** con el pedido ya creado (#6), comparar el importe de CECA con el total del pedido. Si no coincide, no se marca como pagado: pasa a «Error en el pago» y se registra un error (severidad 3) con los dos importes. Rechazar la IPN si la moneda o el exponente no son los enviados (978 y 2).
+  - **Probar:** un pago normal queda aceptado, también con descuentos, portes e impuestos. Una IPN con otro importe no marca el pedido como pagado.
+
+- [ ] **#4: Un segundo cobro del mismo pedido pasa desapercibido** — Alta. Hacer junto con #6
+  - **Dónde:** `ipn.php:110-115`.
+  - **Problema:** si el cliente paga dos veces, el segundo cobro solo deja un mensaje informativo, y ni eso con el modo desarrollo apagado.
+  - **Solución:** guardar la referencia de CECA en el pago del pedido (`transaction_id`). Si llega una IPN de un pedido ya pagado:
+    - con la misma referencia, es una notificación repetida: responder `OKY` y nada más;
+    - con otra referencia, es un segundo cobro: responder `OKY` y registrar un error (severidad 3) con las dos, para devolverlo.
+  - **Probar:** repetir la misma IPN no genera aviso; una con otra referencia sí. La referencia se ve en los pagos del pedido.
+
+- [ ] **#5: Se puede ir al TPV con un carrito no válido** — Alta. Hacer junto con #6
+  - **Dónde:** `controllers/front/payment.php:22-31`.
+  - **Problema:** solo se comprueban la moneda y el método.
+  - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
+  - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
+
+- [ ] **#6: Crear el pedido antes de ir a CECA** — Alta
+  - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
+  - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
+  - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
+  - **Solución:**
+    - [ ] **Estado nuevo:** «Pendiente de pago CECA», creado al instalar y al actualizar el módulo. No cuenta como pagado ni genera factura.
+    - [ ] **Al pulsar pagar (`payment.php`):** comprobar el stock. Si no hay, volver al proceso de compra. Si hay, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA.
+    - [ ] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock.
+    - [ ] **Pago fallido (`result.php`):** cancelar el pedido, lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente.
+    - [ ] **Pago abandonado:** cancelar con una tarea programada los pedidos que sigan pendientes pasado un plazo (propuesta: 1 hora).
+    - [ ] **Pago que llega con el pedido ya cancelado:** pasarlo a pagado, que vuelve a descontar el stock, y registrar un aviso para revisarlo.
+    - [ ] **Página de vuelta (`result.php`):** el pedido ya existe siempre, así que solo se muestra como pagado si lo está. Si no ha llegado la IPN, se muestra la página de pago pendiente.
+  - **A tener en cuenta:**
+    - PrestaShop envía el correo de confirmación al crear el pedido, es decir, antes de pagar (`classes/PaymentModule.php:699`). Hay que ajustarlo o aceptarlo.
+    - Un carrito puede generar varios pedidos (por ejemplo, con varios transportistas). La IPN debe actualizarlos todos y comparar el importe con la suma.
+    - El método (tarjeta, Bizum, Google Pay) se guarda en el propio pedido, así que ya no hace falta `ACUARELCECA_CART_METHOD_{id}`. Quitarlo y borrar las entradas antiguas al actualizar.
+  - **Probar:** sin stock no se crea pedido ni se va a CECA. Con stock, el pedido aparece pendiente antes de pagar. Pago correcto: pasa a pagado. Pago fallido o abandonado: se cancela y el stock vuelve a su valor.
+
+- [ ] **#7: La moneda se envía siempre como euros** — Media
+  - **Dónde:** `controllers/front/payment.php:71`.
+  - **Problema:** `TipoMoneda` es siempre 978. Si se activa el módulo para otra moneda, 100 USD se cobrarían como 100 EUR.
+  - **Solución:** no ofrecer ni permitir el pago si la moneda del carrito no es EUR.
+  - **Probar:** con un carrito en otra moneda no aparece CECA, y la URL directa redirige a `order`.
+
+- [ ] **#8: Ficheros internos accesibles desde el navegador** — Alta si están en el servidor
+  - **Dónde:** `.git/`, `.ide-stubs/`, `PLAN-*.md` y `TODO/`.
+  - **Problema:** el `.htaccess` de `modules/` solo bloquea los `.tpl`. Si estas carpetas se suben, se pueden leer desde fuera, incluida esta lista de fallos.
+  - **Solución:** no subirlas al desplegar y comprobar que no estén ya en el servidor. Como protección adicional, bloquearlas en la configuración del servidor web.
+  - **Probar:** `/modules/acuarelceca/.git/config` y `/modules/acuarelceca/TODO/pendientes.md` devuelven 403 o 404 en producción.
+
+## Correcciones menores
+
+- [ ] **#9: Validar los datos del TPV al guardar** — Media
+  - **Dónde:** `acuarelceca.php:245-273`.
+  - **Problema:** solo se comprueba que no estén vacíos. Una clave mal copiada se guarda y falla después, en el pago; los espacios de los identificadores tampoco se quitan.
+  - **Solución:** aplicar `trim()`. Exigir identificadores numéricos con la longitud máxima del manual (9, 10 y 8). Aceptar claves de 8 caracteres o Base64 válido que decodifique a 24 bytes.
+  - **Probar:** una clave con un carácter de menos muestra error y no se guarda.
+
+- [ ] **#10: Imagen rota en la confirmación del pedido** — Baja
+  - **Dónde:** `views/templates/front/resultOK.tpl:13`.
+  - **Problema:** falta la barra en `{$module_dir}img/ok.png`, así que la ruta queda `acuarelcecaimg/ok.png`.
+  - **Solución:** usar `{$module_dir}/img/ok.png`, como en las otras plantillas. De paso, corregir el `alt="OK"` de la imagen de error en `resultErr.tpl`.
+
+- [ ] **#11: Quitar código sin uso** — Baja
+  - `getIdShop()`, `getFirmaIPN()` y `staticXeneraString()` en `acuarelceca.php`. La última, además, daría error en PHP 8.
+  - `$cartProducts` en `payment.php`: se monta con HTML sin escapar y la plantilla no lo usa.
+  - `views/templates/front/resultRedirect.tpl`.
+  - `getFirmaAcs20()` se queda hasta decidir M2.
+
+- [ ] **#12: Actualizar el plan de compatibilidad** — Baja
+  - **Dónde:** `PLAN-compatibilidad-ceca.md`.
+  - **Problema:** da por hechos `datos_acs_20` (3DS2) y `fechaTope`, pero el formulario de la v2.0.3 no los envía.
+
+## Validación
+
+- [ ] **#13: Cobro real de control en producción** — Alta, después de #1 a #8
+  - Es la tarea C9 de `PLAN-compatibilidad-ceca.md` y la 8 de `PLAN-metodos-independientes-ps16.md`.
+  - Comprobar en el servidor que OpenSSL admite `des-ede3-cbc`.
+  - En la consola de CECA: tipo de clave, URL de la IPN y comunicación online activada.
+  - Un cobro mínimo por cada método activo: pedido creado una sola vez, importe y método correctos, y sin errores en Avanzado → Logs.
