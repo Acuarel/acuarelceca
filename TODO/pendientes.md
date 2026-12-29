@@ -18,16 +18,17 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     3. [ ] En una ventana de incógnito, sin iniciar sesión, abrir `https://TIENDA/modules/acuarelceca/resultRedirect.php?result=0&cartId=ID`. **Bien:** sale la página «Resultado del pago», que dice que el pedido aún no está registrado, y la dirección no contiene `key=`. **Mal:** la dirección contiene `key=`, o se acaba en la página de iniciar sesión.
     4. [ ] Iniciar sesión como el cliente de ese pedido y abrir la misma dirección. **Bien:** sale la confirmación del pedido, o el historial de pedidos si se pagó con otro método.
 
-- [~] **#2: La IPN acepta firmas sin clave configurada** — Crítica. Hecho, probado por el agente y revisado (2026-12-29); falta commit
+- [x] **#2: La IPN acepta firmas sin clave configurada** — Crítica (2026-12-29, c64edea)
   - **Dónde:** `acuarelceca.php:1021` (`checkFirmaIPN`).
   - **Problema:** si la clave del entorno activo está vacía, se compara con un SHA-256 calculado sin secreto, que cualquiera puede generar. Afecta al módulo instalado y activo pero sin configurar: permitiría crear pedidos pagados falsos.
   - **Solución:** devolver `false` al principio si `getCryptKey()` está vacía, y registrarlo en el log.
   - **Probar:** con la clave vacía, una IPN firmada con SHA-256 sin clave devuelve KO y no crea pedido.
 
-- [ ] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Hacer junto con #6
+- [~] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Arreglado y revisado (2026-12-29); falta commit, cobro real y adaptarlo en #6
   - **Dónde:** `ipn.php:155-165`.
   - **Problema:** no se compara el importe cobrado con el del pedido, ni se comprueba la moneda. Un pedido puede quedar pagado por un importe que no se ha cobrado.
-  - **Solución:** con el pedido ya creado (#6), comparar el importe de CECA con el total del pedido. Si no coincide, no se marca como pagado: pasa a «Error en el pago» y se registra un error (severidad 3) con los dos importes. Rechazar la IPN si la moneda o el exponente no son los enviados (978 y 2).
+  - **Solución ahora:** pasar a `validateOrder()` el importe cobrado por CECA. Si no coincide con el total, PrestaShop deja el pedido en «Error en el pago» (`classes/PaymentModule.php:352`). Registrar los dos importes en el log y rechazar otra moneda o exponente.
+  - **Adaptación en #6:** con el pedido ya creado, comparar el importe de CECA con el total del pedido. Si no coincide, no se marca como pagado: pasa a «Error en el pago» y se registra un error (severidad 3) con los dos importes. Rechazar la IPN si la moneda o el exponente no son los enviados (978 y 2).
   - **Probar:** un pago normal queda aceptado, también con descuentos, portes e impuestos. Una IPN con otro importe no marca el pedido como pagado.
 
 - [ ] **#4: Un segundo cobro del mismo pedido pasa desapercibido** — Alta. Hacer junto con #6

@@ -91,6 +91,11 @@ if (AcuarelCeca::padCecaId($terminalID, 8) != AcuarelCeca::padCecaId(Configurati
     AcuarelValidate::dieWithMsg('TerminalID does not match');
 }
 
+// payment.php envía siempre EUR (978) con exponente 2
+if ((int) $tipoMoneda !== 978 || (int) $exponente !== 2) {
+    AcuarelValidate::dieWithMsg('TipoMoneda o Exponente no validos (TipoMoneda=' . $tipoMoneda . ', Exponente=' . $exponente . ')');
+}
+
 if (!$orderId) {
     AcuarelValidate::dieWithMsg('Transaction with no order id');
 }
@@ -151,11 +156,26 @@ Context::getContext()->currency = new Currency($cart->id_currency);
 Context::getContext()->customer = new Customer($cart->id_customer);
 Context::getContext()->cart = $cart;
 
+// CECA envía el importe en céntimos (puede traer ceros a la izquierda)
+$importeCobradoCentimos = (int) $amount;
+$importeCarritoCentimos = (int) round((float) $cart->getOrderTotal(true, Cart::BOTH) * 100);
+if ($importeCobradoCentimos !== $importeCarritoCentimos) {
+    // El cobro ya está hecho: se registra y se crea el pedido con el importe real
+    AcuarelCeca::debug(
+        'IPN importe distinto cart=' . (int) $cart->id
+        . ' ref=' . $referencia
+        . ' cobrado=' . $importeCobradoCentimos
+        . ' carrito=' . $importeCarritoCentimos,
+        false,
+        3
+    );
+}
+
 $acuarelceca = new AcuarelCeca();
 $acuarelceca->validateOrder(
     (int) $orderId,
     $order_estado_ok,
-    (float) $cart->getOrderTotal(true, Cart::BOTH),
+    $importeCobradoCentimos / 100,
     $paymentMethodLabel,
     $mensaje,
     array(),
