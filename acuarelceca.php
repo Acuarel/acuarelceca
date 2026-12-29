@@ -812,16 +812,8 @@ class AcuarelCeca extends PaymentModule
             return;
         }
 
-        $flag = false;
-        $allowedCurrencies = $this->getCurrency((int) $params['cart']->id_currency);
-        foreach ($allowedCurrencies as $allowedCurrency) {
-            if ($allowedCurrency['id_currency'] == $params['cart']->id_currency) {
-                $flag = true;
-                break;
-            }
-        }
-
-        if ($flag) {
+        // Solo EUR: TipoMoneda se envía siempre como 978
+        if ($this->checkCurrency($params['cart'])) {
             $paymentMethods = $this->getCheckoutPaymentMethods();
             if (empty($paymentMethods)) {
                 return;
@@ -1118,6 +1110,12 @@ class AcuarelCeca extends PaymentModule
     public function checkCurrency($cart)
     {
         $currency_order = new Currency($cart->id_currency);
+
+        // CECA cobra en euros (978): otra moneda o moneda no cargada no es válida
+        if (!Validate::isLoadedObject($currency_order) || $currency_order->iso_code != 'EUR') {
+            return false;
+        }
+
         $currencies_module = $this->getCurrency($cart->id_currency);
 
         if (is_array($currencies_module)) {

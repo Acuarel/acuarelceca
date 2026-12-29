@@ -24,7 +24,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** devolver `false` al principio si `getCryptKey()` está vacía, y registrarlo en el log.
   - **Probar:** con la clave vacía, una IPN firmada con SHA-256 sin clave devuelve KO y no crea pedido.
 
-- [~] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Arreglado y revisado (2026-12-29); falta commit, cobro real y adaptarlo en #6
+- [~] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Arreglado y commiteado (2026-12-29, 2407b06); falta cobro real y adaptarlo en #6
   - **Dónde:** `ipn.php:155-165`.
   - **Problema:** no se compara el importe cobrado con el del pedido, ni se comprueba la moneda. Un pedido puede quedar pagado por un importe que no se ha cobrado.
   - **Solución ahora:** pasar a `validateOrder()` el importe cobrado por CECA. Si no coincide con el total, PrestaShop deja el pedido en «Error en el pago» (`classes/PaymentModule.php:352`). Registrar los dos importes en el log y rechazar otra moneda o exponente.
@@ -39,19 +39,20 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - con otra referencia, es un segundo cobro: responder `OKY` y registrar un error (severidad 3) con las dos, para devolverlo.
   - **Probar:** repetir la misma IPN no genera aviso; una con otra referencia sí. La referencia se ve en los pagos del pedido.
 
-- [ ] **#5: Se puede ir al TPV con un carrito no válido** — Alta. Hacer junto con #6
+- [~] **#5: Se puede ir al TPV con un carrito no válido** — Alta. Hecho y revisado (2026-12-29); falta commit y probar en la tienda
   - **Dónde:** `controllers/front/payment.php:22-31`.
   - **Problema:** solo se comprueban la moneda y el método.
   - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
   - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
 
-- [ ] **#6: Crear el pedido antes de ir a CECA** — Alta
+- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Solo está hecha la comprobación de stock
   - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
   - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
   - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
   - **Solución:**
     - [ ] **Estado nuevo:** «Pendiente de pago CECA», creado al instalar y al actualizar el módulo. No cuenta como pagado ni genera factura.
-    - [ ] **Al pulsar pagar (`payment.php`):** comprobar el stock. Si no hay, volver al proceso de compra. Si hay, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA.
+    - [~] **Comprobar el stock al pulsar pagar (`payment.php`):** si no hay, volver al proceso de compra sin ir a CECA (2026-12-29, falta commit).
+    - [ ] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA.
     - [ ] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock.
     - [ ] **Pago fallido (`result.php`):** cancelar el pedido, lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente.
     - [ ] **Pago abandonado:** cancelar con una tarea programada los pedidos que sigan pendientes pasado un plazo (propuesta: 1 hora).
@@ -63,7 +64,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - El método (tarjeta, Bizum, Google Pay) se guarda en el propio pedido, así que ya no hace falta `ACUARELCECA_CART_METHOD_{id}`. Quitarlo y borrar las entradas antiguas al actualizar.
   - **Probar:** sin stock no se crea pedido ni se va a CECA. Con stock, el pedido aparece pendiente antes de pagar. Pago correcto: pasa a pagado. Pago fallido o abandonado: se cancela y el stock vuelve a su valor.
 
-- [ ] **#7: La moneda se envía siempre como euros** — Media
+- [~] **#7: La moneda se envía siempre como euros** — Media. Hecho y revisado (2026-12-29); falta commit y probar en la tienda
   - **Dónde:** `controllers/front/payment.php:71`.
   - **Problema:** `TipoMoneda` es siempre 978. Si se activa el módulo para otra moneda, 100 USD se cobrarían como 100 EUR.
   - **Solución:** no ofrecer ni permitir el pago si la moneda del carrito no es EUR.

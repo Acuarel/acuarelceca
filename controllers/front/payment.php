@@ -23,12 +23,27 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
         parent::initContent();
 
         $cart = $this->context->cart;
-        if (!$this->module->checkCurrency($cart)) {
+        $cecaMethod = Tools::getValue('ceca_method', 'card');
+
+        // Carrito, moneda, método y total: si algo falla, volver al checkout
+        if (!$this->module->active
+            || !Validate::isLoadedObject($cart)
+            || !$cart->nbProducts()
+            || (int) $cart->id_customer == 0
+            || (int) $cart->id_address_delivery == 0
+            || (int) $cart->id_address_invoice == 0
+            || $cart->OrderExists()
+            || !$this->module->checkCurrency($cart)
+            || !AcuarelCeca::isPaymentMethodEnabled($cecaMethod)
+            || $cart->getOrderTotal(true, Cart::BOTH) <= 0
+        ) {
             Tools::redirect('index.php?controller=order');
         }
 
-        $cecaMethod = Tools::getValue('ceca_method', 'card');
-        if (!AcuarelCeca::isPaymentMethodEnabled($cecaMethod)) {
+        // Stock antes de enviar a CECA (el checkout de PS muestra el producto no disponible)
+        require_once dirname(__FILE__) . '/../../classes/AcuarelValidate.php';
+        if (!AcuarelValidate::checkStock($cart)) {
+            AcuarelCeca::debug('Sin stock en carrito ' . (int) $cart->id, false, 2);
             Tools::redirect('index.php?controller=order');
         }
 
