@@ -12,6 +12,7 @@ Origen: revisión del código de la v2.0.3 (2026-12-29).
 - [ ] **M2: Enviar los datos de 3DS2 y `fechaTope`**
   - El plan los da por hechos, pero el formulario no los envía. Queda `getFirmaAcs20()` sin uso.
   - **Por decidir:** recuperarlos o descartarlos y borrar esa función. Conviene averiguar por qué se quitaron y si CECA los exige.
+  - **Cobros tardíos:** si el cliente paga pasados los 15 minutos, su pedido ya está anulado y el stock puede haberse vendido. Hoy pasa a pagado con un aviso en el log. Confirmar en el manual de CECA si `fechaTope` permite poner una hora límite al pago.
 
 - **M3: Dónde guardar el método de pago elegido** → pasó a #6 (2026-12-29)
   - Se guarda en el propio pedido, que ya existe antes de pagar.
@@ -32,6 +33,10 @@ Origen: revisión del código de la v2.0.3 (2026-12-29).
 - [ ] **M7: Proteger el modo de pruebas**
   - En pruebas, el método lo ven todos los clientes, y un pago simulado crea un pedido pagado como cualquier otro.
   - **Opciones:** mostrarlo solo a ciertas IP, o usar un estado de pedido propio para las pruebas.
+
+- [ ] **M15: Correo de invitados expuesto por PrestaShop (ajeno al módulo)**
+  - Con el número de carrito de un invitado, `OrderConfirmationController.php:59` redirige a una dirección con su correo y la referencia del pedido. Visto en el código, sin probar.
+  - **Por decidir:** corregirlo con un override de la tienda, fuera de este módulo.
 
 - [ ] **M8: Pedir solo la clave del entorno activo**
   - Ahora son obligatorias las dos, aunque solo haya terminal de producción. Obliga a inventarse una.

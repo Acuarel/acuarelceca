@@ -116,11 +116,11 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - `views/templates/front/resultRedirect.tpl`.
   - `getFirmaAcs20()` se queda hasta decidir M2.
 
-- [ ] **#12: Actualizar el plan de compatibilidad** — Baja
+- [x] **#12: Actualizar el plan de compatibilidad** — Baja (2026-12-29, pendiente de commit)
   - **Dónde:** `PLAN-compatibilidad-ceca.md`.
   - **Problema:** da por hechos `datos_acs_20` (3DS2) y `fechaTope`, pero el formulario de la v2.0.3 no los envía.
 
-- [~] **#14: Interruptor de modo «Real / Pruebas»** — Baja. Hecho y revisado (2026-12-29); falta commit y verlo en el backoffice
+- [~] **#14: Interruptor de modo «Real / Pruebas»** — Baja. Hecho (2026-12-29, 57ddaac); falta verlo en el backoffice
   - **Dónde:** `acuarelceca.php:485` y `views/js/admin.js`.
   - **Problema:** la etiqueta «Modo real / producción» con Sí o No se entiende peor que ver directamente el modo.
   - **Solución:** etiqueta «Modo» y los textos «Real» y «Pruebas» en el interruptor. La plantilla de PrestaShop tiene fijos «Sí» y «No», así que se cambian desde `admin.js`, que el módulo ya carga. Los textos se pasan con `Media::addJsDef()`, en `hookActionAdminControllerSetMedia()`, para poder traducirlos. Sin overrides ni funciones PHP nuevas.
