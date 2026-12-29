@@ -99,24 +99,25 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
 
 ## Correcciones menores
 
-- [ ] **#9: Validar los datos del TPV al guardar** — Media
+- [~] **#9: Validar los datos del TPV al guardar** — Media. Hecho y revisado (2026-12-29); pendiente de commit y de verlo en el backoffice
   - **Dónde:** `acuarelceca.php:245-273`.
   - **Problema:** solo se comprueba que no estén vacíos. Una clave mal copiada se guarda y falla después, en el pago; los espacios de los identificadores tampoco se quitan.
   - **Solución:** aplicar `trim()`. Exigir identificadores numéricos con la longitud máxima del manual (9, 10 y 8). Aceptar claves de 8 caracteres o Base64 válido que decodifique a 24 bytes.
+  - Incluye la mejora M8: exigir solo la clave del entorno activo. Si no, quien no tenga clave de pruebas no podría guardar, porque una inventada ya no valdría.
   - **Probar:** una clave con un carácter de menos muestra error y no se guarda.
 
-- [ ] **#10: Imagen rota en la confirmación del pedido** — Baja
+- [~] **#10: Imagen rota en la confirmación del pedido** — Baja. Hecho y revisado (2026-12-29); pendiente de commit y de verlo en la tienda
   - **Dónde:** `views/templates/front/resultOK.tpl:13`.
   - **Problema:** falta la barra en `{$module_dir}img/ok.png`, así que la ruta queda `acuarelcecaimg/ok.png`.
   - **Solución:** usar `{$module_dir}/img/ok.png`, como en las otras plantillas. De paso, corregir el `alt="OK"` de la imagen de error en `resultErr.tpl`.
 
-- [ ] **#11: Quitar código sin uso** — Baja
+- [~] **#11: Quitar código sin uso** — Baja. Hecho y revisado (2026-12-29); pendiente de commit
   - `getIdShop()`, `getFirmaIPN()` y `staticXeneraString()` en `acuarelceca.php`. La última, además, daría error en PHP 8.
-  - `$cartProducts` en `payment.php`: se monta con HTML sin escapar y la plantilla no lo usa.
+  - ~~`$cartProducts` en `payment.php`~~: ya se quitó con la #6 (12dfd25).
   - `views/templates/front/resultRedirect.tpl`.
   - `getFirmaAcs20()` se queda hasta decidir M2.
 
-- [x] **#12: Actualizar el plan de compatibilidad** — Baja (2026-12-29, pendiente de commit)
+- [x] **#12: Actualizar el plan de compatibilidad** — Baja (2026-12-29, 2bfdfa6)
   - **Dónde:** `PLAN-compatibilidad-ceca.md`.
   - **Problema:** da por hechos `datos_acs_20` (3DS2) y `fechaTope`, pero el formulario de la v2.0.3 no los envía.
 

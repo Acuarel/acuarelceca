@@ -10,5 +10,5 @@
 
 <div class="col-xs-12 acuarelceca-payment-result" >
     <p>
-    <img  src="{$module_dir}/img/ko.png" alt="OK" class="payment-ko" />{l s='There has been an error in the payment process.' mod='acuarelceca'}<a href="{$link->getPageLink('order', true, NULL, 'multi-shipping=')|escape:'html':'UTF-8'}" title="{l s='Please try again clicking here' mod='acuarelceca'}"> {l s='Please try again clicking here' mod='acuarelceca'}</a>.</p>
+    <img  src="{$module_dir}/img/ko.png" alt="KO" class="payment-ko" />{l s='There has been an error in the payment process.' mod='acuarelceca'}<a href="{$link->getPageLink('order', true, NULL, 'multi-shipping=')|escape:'html':'UTF-8'}" title="{l s='Please try again clicking here' mod='acuarelceca'}"> {l s='Please try again clicking here' mod='acuarelceca'}</a>.</p>
 </div>

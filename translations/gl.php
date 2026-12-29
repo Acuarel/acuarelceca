@@ -10,6 +10,11 @@ $_MODULE['<{acuarelceca}prestashop>acuarelceca_c2a2b4d5428e893c47a6d9c94d9a285a'
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_d0287e5bbb77df2746718a414acc71b7'] = 'O Terminal ID é obrigatorio (por defecto 00000003).';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_a0be325168a17eb70f9ab4100668cc81'] = 'Chave de cifrado TEST baleira.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_c8a1ff583735957cc125963929128018'] = 'Chave de cifrado REAL baleira.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_511cdced6b94d6d0a128464873e1a408'] = 'O Merchant ID debe conter só díxitos e ter como máximo 9 caracteres.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_bf9b2c6136b405924ee4de778c3dd686'] = 'O Acquirer BIN debe conter só díxitos e ter como máximo 10 caracteres.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_677adadfc00ffdafa0f4ea949051b9ed'] = 'O Terminal ID debe conter só díxitos e ter como máximo 8 caracteres.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_521d157a972cf0bea4011d416856d097'] = 'A chave de cifrado TEST non é válida. Espéranse 8 caracteres ou unha chave HMAC en Base64.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_ecc2671c02b15e5ea0a89571a5363ab5'] = 'A chave de cifrado REAL non é válida. Espéranse 8 caracteres ou unha chave HMAC en Base64.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_c888438d14855d7d96a2724ee9c306bd'] = 'Axustes gardados';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_5ffd8c8e0a2cb7d1e28cb2786b4eb2ee'] = 'Axustes do TPV CECA';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_d1855f92c3625d82391dd9185bf759d7'] = 'Acquirer Bin';
@@ -26,8 +31,8 @@ $_MODULE['<{acuarelceca}prestashop>acuarelceca_6ae8d3f8f41c535ef24940adebd1efca'
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_93cba07454f06a4a960172bbd6e2a435'] = 'Si';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_bafd7322c6e97d25b6299b5d6fe8920b'] = 'Non';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_068a81bd6b7e310d1cc46e23cc3e580e'] = 'Chave de cifrado (HMAC)';
-$_MODULE['<{acuarelceca}prestashop>acuarelceca_f85468b2faf3cd081628c22cf35da0d8'] = 'MODO TEST: a chave actual de CECA é HMAC (32 caracteres). As chaves antigas SHA2 tiñan 8 caracteres.';
-$_MODULE['<{acuarelceca}prestashop>acuarelceca_908fa28f2554a7f4f86b12930b5c777c'] = 'MODO REAL: a chave actual de CECA é HMAC (32 caracteres). As chaves antigas SHA2 tiñan 8 caracteres.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_93d0d9599d613ea691a948b14721b845'] = 'MODO TEST: a chave actual de CECA é HMAC (32 caracteres). As chaves antigas SHA2 tiñan 8 caracteres. Obrigatoria só se o modo Probas está activo; en modo Real pode deixarse baleira.';
+$_MODULE['<{acuarelceca}prestashop>acuarelceca_466d3db0bd932b811363e8728d0420af'] = 'MODO REAL: a chave actual de CECA é HMAC (32 caracteres). As chaves antigas SHA2 tiñan 8 caracteres. Obrigatoria só se o modo Real está activo; en modo Probas pode deixarse baleira.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_cb6c1810ea2b3e2ecd380914adcfb665'] = 'Chave HMAC de comercios.ceca.es (normalmente 32 caracteres). O módulo só usa SHA2 se a lonxitude é exactamente 8.';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_c9cc8cce247e49bae79f15173ce97354'] = 'Gardar';
 $_MODULE['<{acuarelceca}prestashop>acuarelceca_ce10831fd3cf97dd89a784281199c04a'] = 'Axustes adicionais';

@@ -175,15 +175,6 @@ class AcuarelCeca extends PaymentModule
         return true;
     }
 
-    public static function getIdShop()
-    {
-        $shop_id = 1;
-        if (!is_null(Shop::getContextShopID())) {
-            $shop_id = Shop::getContextShopID();
-        }
-        return $shop_id;
-    }
-
     /********************************************************************************************************************
      * Valores por defecto
      ********************************************************************************************************************/
@@ -322,32 +313,61 @@ class AcuarelCeca extends PaymentModule
      */
     protected function validateAndSaveTpvSettings()
     {
-        if (Tools::getValue('merchant_id') == null || Tools::getValue('merchant_id') === '') {
+        // Una sola lectura, recortada, para validar y guardar
+        $merchantId = trim((string) Tools::getValue('merchant_id'));
+        $acquirerBin = trim((string) Tools::getValue('acquirer_bin'));
+        $terminalId = trim((string) Tools::getValue('terminal_id'));
+        $cryptKeySimulador = trim((string) Tools::getValue('crypt_key_simulador'));
+        $cryptKeyProd = trim((string) Tools::getValue('crypt_key_prod'));
+        $realMode = (bool) Tools::getValue('real_mode');
+
+        if ($merchantId === '') {
             $this->_errors[] = $this->l('Merchant ID is required.');
+        } elseif (!ctype_digit($merchantId) || strlen($merchantId) > 9) {
+            $this->_errors[] = $this->l('Merchant ID must contain only digits and be at most 9 characters.');
         }
-        if (Tools::getValue('acquirer_bin') == null || Tools::getValue('acquirer_bin') === '') {
+        if ($acquirerBin === '') {
             $this->_errors[] = $this->l('Acquirer BIN is required.');
+        } elseif (!ctype_digit($acquirerBin) || strlen($acquirerBin) > 10) {
+            $this->_errors[] = $this->l('Acquirer BIN must contain only digits and be at most 10 characters.');
         }
-        if (Tools::getValue('terminal_id') == null || Tools::getValue('terminal_id') === '') {
+        if ($terminalId === '') {
             $this->_errors[] = $this->l('Terminal ID is required (default 00000003).');
+        } elseif (!ctype_digit($terminalId) || strlen($terminalId) > 8) {
+            $this->_errors[] = $this->l('Terminal ID must contain only digits and be at most 8 characters.');
         }
-        if (Tools::getValue('crypt_key_simulador') == null || Tools::getValue('crypt_key_simulador') === '') {
-            $this->_errors[] = $this->l('Simulation Crypt Key is empty.');
-        }
-        if (Tools::getValue('crypt_key_prod') == null || Tools::getValue('crypt_key_prod') === '') {
-            $this->_errors[] = $this->l('Production Crypt Key is empty.');
+
+        // Solo es obligatoria la clave del entorno que se está guardando
+        if ($realMode) {
+            if ($cryptKeyProd === '') {
+                $this->_errors[] = $this->l('Production Crypt Key is empty.');
+            } elseif (!$this->isValidCryptKey($cryptKeyProd)) {
+                $this->_errors[] = $this->l('Production Crypt Key is not valid. Expected 8 characters or a Base64 HMAC key.');
+            }
+            if ($cryptKeySimulador !== '' && !$this->isValidCryptKey($cryptKeySimulador)) {
+                $this->_errors[] = $this->l('Simulation Crypt Key is not valid. Expected 8 characters or a Base64 HMAC key.');
+            }
+        } else {
+            if ($cryptKeySimulador === '') {
+                $this->_errors[] = $this->l('Simulation Crypt Key is empty.');
+            } elseif (!$this->isValidCryptKey($cryptKeySimulador)) {
+                $this->_errors[] = $this->l('Simulation Crypt Key is not valid. Expected 8 characters or a Base64 HMAC key.');
+            }
+            if ($cryptKeyProd !== '' && !$this->isValidCryptKey($cryptKeyProd)) {
+                $this->_errors[] = $this->l('Production Crypt Key is not valid. Expected 8 characters or a Base64 HMAC key.');
+            }
         }
 
         if (count($this->_errors)) {
             return;
         }
 
-        Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', Tools::getValue('real_mode') ? 0 : 1);
-        Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', Tools::getValue('merchant_id'));
-        Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', Tools::getValue('acquirer_bin'));
-        Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', Tools::getValue('terminal_id'));
-        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', Tools::getValue('crypt_key_simulador'));
-        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', Tools::getValue('crypt_key_prod'));
+        Configuration::updateValue(self::_PREFIX_ . 'SANDBOX', $realMode ? 0 : 1);
+        Configuration::updateValue(self::_PREFIX_ . 'MERCHANT_ID', $merchantId);
+        Configuration::updateValue(self::_PREFIX_ . 'ACQUIRER_BIN', $acquirerBin);
+        Configuration::updateValue(self::_PREFIX_ . 'TERMINAL_ID', $terminalId);
+        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR', $cryptKeySimulador);
+        Configuration::updateValue(self::_PREFIX_ . 'CRYPT_KEY_PROD', $cryptKeyProd);
     }
 
     /**
@@ -503,11 +523,10 @@ class AcuarelCeca extends PaymentModule
                     array(
                         'col' => 6,
                         'type' => 'text',
-                        'required' => true,
                         'prefix' => '<i class="icon  icon-gear"></i>',
                         'name' => 'crypt_key_simulador',
                         'label' => $this->l('Encryption key (HMAC)'),
-                        'desc' => $this->l('TEST: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters.'),
+                        'desc' => $this->l('TEST: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters. Required only when Test mode is active; it may be left empty in Real mode.'),
                         'hint' => $this->l('HMAC key from comercios.ceca.es (typically 32 characters). The module uses SHA2 only if the key length is exactly 8.'),
                         'class' => 'acuarelceca-crypt-key',
                     ),
@@ -515,11 +534,10 @@ class AcuarelCeca extends PaymentModule
                     array(
                         'col' => 6,
                         'type' => 'text',
-                        'required' => true,
                         'prefix' => '<i class="icon  icon-gear"></i>',
                         'name' => 'crypt_key_prod',
                         'label' => $this->l('Encryption key (HMAC)'),
-                        'desc' => $this->l('PRODUCTION: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters.'),
+                        'desc' => $this->l('PRODUCTION: current CECA key is HMAC (32 characters). Legacy SHA2 keys had 8 characters. Required only when Real mode is active; it may be left empty in Test mode.'),
                         'hint' => $this->l('HMAC key from comercios.ceca.es (typically 32 characters). The module uses SHA2 only if the key length is exactly 8.'),
                         'class' => 'acuarelceca-crypt-key',
                     ),
@@ -887,8 +905,7 @@ class AcuarelCeca extends PaymentModule
             !Configuration::get(self::_PREFIX_ . 'MERCHANT_ID') ||
             !Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN') ||
             !Configuration::get(self::_PREFIX_ . 'TERMINAL_ID') ||
-            !Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_SIMULADOR') ||
-            !Configuration::get(self::_PREFIX_ . 'CRYPT_KEY_PROD')) {
+            self::getCryptKey() === '') {
             return;
         }
 
@@ -988,6 +1005,21 @@ class AcuarelCeca extends PaymentModule
     }
 
     /**
+     * Clave CECA válida: 8 caracteres (SHA2 antigua) o Base64 estricto de 24 bytes (HMAC).
+     *
+     * @param string $key
+     * @return bool
+     */
+    protected function isValidCryptKey($key) {
+        $key = (string) $key;
+        if (strlen($key) === 8) {
+            return true;
+        }
+        $decoded = base64_decode($key, true);
+        return ($decoded !== false && strlen($decoded) === 24);
+    }
+
+    /**
      * Tipo de cifrado CECA según longitud de clave (8 chars → SHA2, resto → HMAC).
      *
      * @return string SHA2|HMAC
@@ -1077,40 +1109,6 @@ class AcuarelCeca extends PaymentModule
         $orderId = (string) $orderId;
         $cifrado = self::getCifrado();
         $message = $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . $cifrado . $urlOK . $urlNOK;
-        return self::makeCecaHash($message, $orderId, true);
-    }
-
-    /**
-     * Firma de validación IPN (comunicación online).
-     * Manual CECA: Clave+MerchantID+AcquirerBIN+TerminalID+Num_operacion+Importe(12)+TipoMoneda+Exponente+Referencia
-     *
-     * @param string $orderId Num_operacion
-     * @param string $importe Importe en céntimos (se normaliza a 12 dígitos)
-     * @param string $tipoMondea Código moneda CECA
-     * @param string $exponente Exponente
-     * @param string $referencia Referencia CECA
-     * @param string|null $merchantId Si null, usa configuración del módulo
-     * @param string|null $acquirerBIN Si null, usa configuración del módulo
-     * @param string|null $terminalId Si null, usa configuración del módulo
-     * @return string
-     */
-    public static function getFirmaIPN($orderId, $importe, $tipoMondea, $exponente, $referencia, $merchantId = null, $acquirerBIN = null, $terminalId = null)
-    {
-        if ($merchantId === null) {
-            $merchantId = Configuration::get(self::_PREFIX_ . 'MERCHANT_ID');
-        }
-        if ($acquirerBIN === null) {
-            $acquirerBIN = Configuration::get(self::_PREFIX_ . 'ACQUIRER_BIN');
-        }
-        if ($terminalId === null) {
-            $terminalId = Configuration::get(self::_PREFIX_ . 'TERMINAL_ID');
-        }
-        $merchantId = self::padCecaId($merchantId, 9);
-        $acquirerBIN = self::padCecaId($acquirerBIN, 10);
-        $terminalId = self::padCecaId($terminalId, 8);
-        $orderId = (string) $orderId;
-        $importe = (string) $importe;
-        $message = $merchantId . $acquirerBIN . $terminalId . $orderId . $importe . $tipoMondea . $exponente . $referencia;
         return self::makeCecaHash($message, $orderId, true);
     }
 
@@ -1445,11 +1443,6 @@ class AcuarelCeca extends PaymentModule
             $key .= $keys[mt_rand(0, count($keys) - 1)];
         }
         return $key;
-    }
-
-    public static function staticXeneraString($lonx = 6)
-    {
-        return self::xeneraString($lonx);
     }
 
 }

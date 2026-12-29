@@ -38,7 +38,7 @@ Origen: revisión del código de la v2.0.3 (2026-12-29).
   - Con el número de carrito de un invitado, `OrderConfirmationController.php:59` redirige a una dirección con su correo y la referencia del pedido. Visto en el código, sin probar.
   - **Por decidir:** corregirlo con un override de la tienda, fuera de este módulo.
 
-- [ ] **M8: Pedir solo la clave del entorno activo**
+- **M8: Pedir solo la clave del entorno activo** → pasó a #9 (2026-12-29)
   - Ahora son obligatorias las dos, aunque solo haya terminal de producción. Obliga a inventarse una.
 
 - [ ] **M9: Revisar el registro en el log**
