@@ -36,7 +36,7 @@ class AcuarelCecaResultModuleFrontController extends ModuleFrontController
         $this->context->controller->addCSS($this->module->path . '/views/css/public.css');
 
         if ($result == 0) {
-            // El pedido lo crea la IPN, no esta URL. Si aún no existe, no forzar order-confirmation.
+            // El pedido ya existe; solo está pagado si hay algún pago registrado
             $orderId = Order::getOrderByCartId($cartId);
             $order = null;
             $pedidoCargado = false;
@@ -51,12 +51,23 @@ class AcuarelCecaResultModuleFrontController extends ModuleFrontController
                 $pedidoDelCliente = $idClienteSesion > 0
                     && (int) $order->id_customer === $idClienteSesion;
 
-                if ($pedidoDelCliente && $order->secure_key) {
+                $pagosPedido = $order->getOrderPayments();
+                $pedidoPagado = (is_array($pagosPedido) || is_object($pagosPedido)) && count($pagosPedido) > 0;
+
+                if ($pedidoDelCliente && $pedidoPagado && $order->secure_key) {
                     Tools::redirect(
                         'index.php?controller=order-confirmation&id_cart=' . $cartId
                         . '&id_module=' . (int) $this->module->id
                         . '&id_order=' . (int) $orderId
                         . '&key=' . $order->secure_key
+                    );
+                }
+
+                if ($pedidoDelCliente && !$pedidoPagado) {
+                    AcuarelCeca::debug(
+                        'Retorno OK: pedido del cartId=' . $cartId . ' aun sin pago registrado (IPN pendiente)',
+                        false,
+                        2
                     );
                 }
 
@@ -68,9 +79,8 @@ class AcuarelCecaResultModuleFrontController extends ModuleFrontController
                     );
                 }
             } else {
-                // Pago OK en CECA pero sin pedido en PS (IPN pendiente o fallida)
                 AcuarelCeca::debug(
-                    'Retorno OK sin pedido para cartId=' . $cartId . ' (IPN no creó el pedido o aún no llegó)',
+                    'Retorno OK sin pedido para cartId=' . $cartId,
                     false,
                     2
                 );

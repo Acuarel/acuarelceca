@@ -47,18 +47,80 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             Tools::redirect('index.php?controller=order');
         }
 
-        // Para identificar el método en IPN / pedido (tarea 5).
-        // Cookie: útil en front; Configuration por cart: necesaria en IPN (POST de CECA sin cookie).
-        $this->context->cookie->acuarelceca_method = $cecaMethod;
+        $idPending = (int) Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
+        if ($idPending <= 0) {
+            AcuarelCeca::debug('ORDER_STATE_PENDING no configurado', false, 3);
+            Tools::redirect('index.php?controller=order');
+        }
+
+        // Mismo bloqueo que la IPN: un doble clic no crea dos pedidos
+        $lockName = 'acuarelceca_' . (int) $cart->id;
+        $gotLock = (int) Db::getInstance()->getValue('SELECT GET_LOCK(\'' . pSQL($lockName) . '\', 10)');
+        if (!$gotLock) {
+            AcuarelCeca::debug('No se pudo adquirir GET_LOCK para cart ' . (int) $cart->id, false, 2);
+            Tools::redirect('index.php?controller=order');
+        }
+
+        // OrderExists() cachea el resultado: hay que invalidarlo dentro del bloqueo
+        Cache::clean('Cart::orderExists_' . (int) $cart->id);
+        if ($cart->OrderExists()) {
+            Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
+            Tools::redirect('index.php?controller=order');
+        }
+
+        // validateOrder() sustituye el cliente del contexto; el hook vacía su email
+        $clienteOriginal = $this->context->customer;
+        try {
+            $this->module->validateOrder(
+                (int) $cart->id,
+                $idPending,
+                $cart->getOrderTotal(true, Cart::BOTH),
+                AcuarelCeca::getPaymentMethodOrderLabel($cecaMethod),
+                null,
+                array(),
+                null,
+                false,
+                $cart->secure_key
+            );
+        } catch (Exception $e) {
+            $this->context->customer = $clienteOriginal;
+            Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
+            AcuarelCeca::debug(
+                'validateOrder excepcion cart=' . (int) $cart->id . ' ' . $e->getMessage(),
+                false,
+                3
+            );
+            Tools::redirect('index.php?controller=order');
+        }
+        $this->context->customer = $clienteOriginal;
+        Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
+
+        $idOrder = (int) $this->module->currentOrder;
+        if ($idOrder <= 0) {
+            AcuarelCeca::debug('validateOrder no dejo currentOrder cart=' . (int) $cart->id, false, 3);
+            Tools::redirect('index.php?controller=order');
+        }
+
+        $order = new Order($idOrder);
+        $importePedidosCentimos = (int) round((float) $order->getOrdersTotalPaid() * 100);
+        $importeCarritoCentimos = (int) round((float) $cart->getOrderTotal(true, Cart::BOTH) * 100);
+        if ($importePedidosCentimos !== $importeCarritoCentimos) {
+            AcuarelCeca::debug(
+                'Importe pedidos distinto del carrito cart=' . (int) $cart->id
+                . ' pedidos=' . $importePedidosCentimos
+                . ' carrito=' . $importeCarritoCentimos,
+                false,
+                2
+            );
+        }
+
+        // El método queda en el pedido; cookie y CART_METHOD_ ya no hacen falta
+        unset($this->context->cookie->acuarelceca_method);
         $this->context->cookie->write();
-        Configuration::updateValue(
-            AcuarelCeca::_PREFIX_ . 'CART_METHOD_' . (int) $cart->id,
-            $cecaMethod
-        );
+        Configuration::deleteByName(AcuarelCeca::_PREFIX_ . 'CART_METHOD_' . (int) $cart->id);
 
         $cecaPostExtra = AcuarelCeca::getPaymentMethodPostFields($cecaMethod);
 
-        $products = $cart->getProducts();
         $locale = Language::getIsoById($cart->id_lang);
         $sandbox_mode = Configuration::get(AcuarelCeca::_PREFIX_ . 'SANDBOX');
         $idCart = $cart->id;
@@ -69,20 +131,8 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             $url_tpvv = Configuration::get(AcuarelCeca::_PREFIX_ . 'URL_TPVV_PROD');
         }
 
-        $cartProducts = '';
-        foreach ($products as $product) {
-            $cartProducts .= '- ' . $product['name'];
-            if (isset($product['attributes']) && $product['attributes'] != '') {
-                $arrayAttributes = preg_split('/, /', $product['attributes']);
-                foreach ($arrayAttributes as $attribute) {
-                    $cartProducts .= ' - ' . $attribute;
-                }
-            }
-            $cartProducts .= '<br/><br/>';
-        }
-
-        // Importe siempre entero en céntimos (evita errores de firma por float)
-        $amount = sprintf('%d', (int) round((float) $cart->getOrderTotal(true, Cart::BOTH) * 100));
+        // Importe de los pedidos creados, entero en céntimos (evita errores de firma por float)
+        $amount = sprintf('%d', $importePedidosCentimos);
         $tipoMondea = '978';
         $exponente = '2';
         $urlOK = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/resultRedirect.php?result=0&cartId=' . $idCart;
@@ -158,7 +208,6 @@ class AcuarelCecaPaymentModuleFrontController extends ModuleFrontController
             'Exponente' => $exponente,
             'Idioma' => $idiomaCeca,
             'locale' => $locale,
-            'cart_products' => $cartProducts,
             'path' => $this->module->path,
             'ceca_method' => $cecaMethod,
             'ceca_post_extra' => $cecaPostExtra,

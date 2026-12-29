@@ -11,7 +11,7 @@
 <div class="col-xs-12 acuarelceca-payment-result">
     <p>
         <img src="{$module_dir}/img/ok.png" alt="OK" class="payment-ok" />
-        {l s='The payment gateway reported a successful payment, but the order is not registered in the shop yet (online notification pending or failed). Please contact the store and provide this cart reference: %s' sprintf=[$cart_id] mod='acuarelceca'}
+        {l s='We are waiting for payment confirmation. This may take a few minutes. If your order does not appear as paid, please contact the store and provide this cart reference: %s' sprintf=[$cart_id] mod='acuarelceca'}
     </p>
     <p>
         <a href="{$link->getPageLink('history', true)|escape:'html':'UTF-8'}">{l s='Go to my orders' mod='acuarelceca'}</a>

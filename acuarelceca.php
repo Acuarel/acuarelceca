@@ -64,7 +64,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '2.1.0';
+        $this->version = '2.2.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -643,7 +643,6 @@ class AcuarelCeca extends PaymentModule
 
     /**
      * Etiqueta del método para el pedido (payment_method en BO).
-     * La IPN es server-to-server: no hay cookie del cliente; se usa CART_METHOD_{id}.
      *
      * @param string $methodId card|bizum|googlepay|…
      * @return string
