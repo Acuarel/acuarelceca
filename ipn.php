@@ -142,8 +142,35 @@ if ($pagos) {
     }
 }
 
+$idPending = (int) Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
+$idOutUnpaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_UNPAID');
+$idOutPaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_PAID');
+$idCanceled = (int) Configuration::get('PS_OS_CANCELED');
+$idError = (int) Configuration::get('PS_OS_ERROR');
+
+$completarEstados = false;
+$registrarPago = false;
+
 if ($hayPagoMismaRef) {
-    AcuarelCeca::debug('IPN repetida cart=' . $orderId . ' ref=' . $referencia);
+    $algunoPendiente = false;
+    foreach ($pedidos as $pedidoRef) {
+        $actual = (int) $pedidoRef->current_state;
+        if ($actual === $idPending || $actual === $idOutUnpaid) {
+            $algunoPendiente = true;
+            break;
+        }
+    }
+    if ($algunoPendiente) {
+        // La primera notificación se cortó a medias: completar estados sin otro pago
+        AcuarelCeca::debug(
+            'IPN repetida con pedido aun pendiente cart=' . $orderId . ' ref=' . $referencia,
+            false,
+            2
+        );
+        $completarEstados = true;
+    } else {
+        AcuarelCeca::debug('IPN repetida cart=' . $orderId . ' ref=' . $referencia);
+    }
 } elseif ($hayPagos) {
     AcuarelCeca::debug(
         'IPN segundo cobro cart=' . $orderId
@@ -154,6 +181,11 @@ if ($hayPagoMismaRef) {
         3
     );
 } else {
+    $completarEstados = true;
+    $registrarPago = true;
+}
+
+if ($completarEstados) {
     if (Context::getContext()->link == null) {
         Context::getContext()->link = new Link();
     }
@@ -162,8 +194,18 @@ if ($hayPagoMismaRef) {
     Context::getContext()->customer = new Customer($cart->id_customer);
     Context::getContext()->cart = $cart;
 
-    $importeCobrado = ((int) $amount) / 100;
-    $order->addOrderPayment($importeCobrado, null, $referencia);
+    if ($registrarPago) {
+        $importeCobrado = ((int) $amount) / 100;
+        if ($order->addOrderPayment($importeCobrado, null, $referencia) === false) {
+            AcuarelCeca::debug(
+                'IPN addOrderPayment fallo cart=' . (int) $cart->id
+                . ' ref=' . $referencia
+                . ' importe=' . $amount,
+                false,
+                3
+            );
+        }
+    }
 
     $importeCobradoCentimos = (int) $amount;
     $importePedidosCentimos = (int) round((float) $order->getOrdersTotalPaid() * 100);
@@ -179,12 +221,6 @@ if ($hayPagoMismaRef) {
         );
     }
 
-    $idPending = (int) Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
-    $idOutUnpaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_UNPAID');
-    $idOutPaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_PAID');
-    $idCanceled = (int) Configuration::get('PS_OS_CANCELED');
-    $idError = (int) Configuration::get('PS_OS_ERROR');
-
     foreach ($pedidos as $pedidoRef) {
         // El pedido del pago debe ser el mismo objeto: update() pisaría total_paid_real
         if ((int) $pedidoRef->id === (int) $order->id) {
@@ -194,16 +230,17 @@ if ($hayPagoMismaRef) {
         }
 
         $estados = array();
+        $actual = (int) $pedido->current_state;
+        $veniaDeAnulado = ($actual === $idCanceled || $actual === $idError);
         if ($importeDistinto) {
             $estados[] = $idError;
         } else {
-            $actual = (int) $pedido->current_state;
             if ($actual === $idPending) {
                 $estados[] = (int) $order_estado_ok;
             } elseif ($actual === $idOutUnpaid) {
                 $estados[] = (int) $order_estado_ok;
                 $estados[] = $idOutPaid;
-            } elseif ($actual === $idCanceled || $actual === $idError) {
+            } elseif ($veniaDeAnulado) {
                 $estados[] = (int) $order_estado_ok;
                 AcuarelCeca::debug(
                     'IPN pedido ' . (int) $pedido->id
@@ -229,33 +266,44 @@ if ($hayPagoMismaRef) {
             $history->changeIdOrderState($idEstado, $pedido, !$pedido->hasInvoice());
             $history->addWithemail(true);
         }
+
+        // Tras anular, al pasar a pagado hay que sincronizar stock avanzado
+        if ($veniaDeAnulado && !$importeDistinto && Configuration::get('PS_ADVANCED_STOCK_MANAGEMENT')) {
+            foreach ($pedido->getProducts() as $product) {
+                if (StockAvailable::dependsOnStock($product['product_id'])) {
+                    StockAvailable::synchronize($product['product_id'], (int) $product['id_shop']);
+                }
+            }
+        }
     }
 
-    $mensaje = "DATOS RELEVANTES\n";
-    $mensaje .= 'Metodo: ' . $order->payment . "\n";
-    $mensaje .= 'Precio: ' . $amount . "\n";
-    $mensaje .= 'Order: ' . $orderId . "\n";
-    $mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
-    $mensaje .= 'Codigo Entidad: ' . $acquirerBIN . "\n";
-    $mensaje .= 'Terminal Id: ' . $terminalID . "\n";
-    $mensaje .= 'Moneda: ' . $tipoMoneda . "\n";
-    $mensaje .= 'Firma Servidor: ' . $firma . "\n";
-    $mensaje .= 'Idioma: ' . $idioma . "\n";
-    $mensaje .= 'Exponente: ' . $exponente . "\n";
-    $mensaje .= 'Referencia: ' . $referencia . "\n";
-    $mensaje .= 'Num aut: ' . $num_aut . "\n";
-    $mensaje .= 'Pais: ' . $pais . "\n";
-    $mensaje .= 'Descripcion: ' . $descripcion . "\n";
+    if ($registrarPago) {
+        $mensaje = "DATOS RELEVANTES\n";
+        $mensaje .= 'Metodo: ' . $order->payment . "\n";
+        $mensaje .= 'Precio: ' . $amount . "\n";
+        $mensaje .= 'Order: ' . $orderId . "\n";
+        $mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
+        $mensaje .= 'Codigo Entidad: ' . $acquirerBIN . "\n";
+        $mensaje .= 'Terminal Id: ' . $terminalID . "\n";
+        $mensaje .= 'Moneda: ' . $tipoMoneda . "\n";
+        $mensaje .= 'Firma Servidor: ' . $firma . "\n";
+        $mensaje .= 'Idioma: ' . $idioma . "\n";
+        $mensaje .= 'Exponente: ' . $exponente . "\n";
+        $mensaje .= 'Referencia: ' . $referencia . "\n";
+        $mensaje .= 'Num aut: ' . $num_aut . "\n";
+        $mensaje .= 'Pais: ' . $pais . "\n";
+        $mensaje .= 'Descripcion: ' . $descripcion . "\n";
 
-    $mensaje = strip_tags($mensaje, '<br>');
-    if (Validate::isCleanHtml($mensaje)) {
-        $msg = new Message();
-        $msg->message = $mensaje;
-        $msg->id_cart = (int) $cart->id;
-        $msg->id_customer = (int) $order->id_customer;
-        $msg->id_order = (int) $order->id;
-        $msg->private = 1;
-        $msg->add();
+        $mensaje = strip_tags($mensaje, '<br>');
+        if (Validate::isCleanHtml($mensaje)) {
+            $msg = new Message();
+            $msg->message = $mensaje;
+            $msg->id_cart = (int) $cart->id;
+            $msg->id_customer = (int) $order->id_customer;
+            $msg->id_order = (int) $order->id;
+            $msg->private = 1;
+            $msg->add();
+        }
     }
 }
 

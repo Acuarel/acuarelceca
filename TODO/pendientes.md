@@ -31,7 +31,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Adaptación en #6:** con el pedido ya creado, comparar el importe de CECA con el total del pedido. Si no coincide, no se marca como pagado: pasa a «Error en el pago» y se registra un error (severidad 3) con los dos importes. Rechazar la IPN si la moneda o el exponente no son los enviados (978 y 2).
   - **Probar:** un pago normal queda aceptado, también con descuentos, portes e impuestos. Una IPN con otro importe no marca el pedido como pagado.
 
-- [~] **#4: Un segundo cobro del mismo pedido pasa desapercibido** — Alta. Hecho y revisado (2026-12-29, 2.2.0); falta commit y probar.
+- [~] **#4: Un segundo cobro del mismo pedido pasa desapercibido** — Alta. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
   - **Dónde:** `ipn.php:110-115`.
   - **Problema:** si el cliente paga dos veces, el segundo cobro solo deja un mensaje informativo, y ni eso con el modo desarrollo apagado.
   - **Solución:** guardar la referencia de CECA en el pago del pedido (`transaction_id`). Si llega una IPN de un pedido ya pagado:
@@ -45,7 +45,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
   - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
 
-- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Pasos 1 y 2 de 3 hechos
+- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; falta commit del 3 y probar en la tienda
   - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
   - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
   - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
@@ -53,19 +53,22 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [~] **Estado nuevo:** «Pendiente de pago CECA», creado al instalar y al actualizar el módulo. No cuenta como pagado ni genera factura. Hecho (2026-12-29, 8958f16); falta probar en la tienda.
     - [~] **Correo:** no enviar el de «pedido confirmado» al crear el pedido. El cliente recibe el de «Pago aceptado» cuando CECA confirma el pago. Bloqueo hecho (2026-12-29, 8958f16); se usa en el paso 2.
     - [~] **Comprobar el stock al pulsar pagar (`payment.php`):** si no hay, volver al proceso de compra sin ir a CECA (2026-12-29, 1035520; falta probar en la tienda).
-    - [~] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA. Hecho y revisado (2026-12-29, 2.2.0); falta commit y probar.
-    - [~] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock. Hecho y revisado (2026-12-29, 2.2.0); falta commit y probar.
-    - [ ] **Pago fallido (`result.php`):** cancelar el pedido, lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente.
-    - [ ] **Pago abandonado:** cancelar con una tarea programada los pedidos que sigan pendientes pasado un plazo (propuesta: 1 hora).
-    - [~] **Pago que llega con el pedido ya cancelado:** pasarlo a pagado, que vuelve a descontar el stock, y registrar un aviso para revisarlo. Hecho y revisado (2026-12-29, 2.2.0); falta commit y probar.
-    - [~] **Página de vuelta (`result.php`):** el pedido ya existe siempre, así que solo se muestra como pagado si lo está. Si no ha llegado la IPN, se muestra la página de pago pendiente. Hecho y revisado (2026-12-29, 2.2.0); falta commit y probar.
+    - [~] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
+    - [~] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
+    - [~] **Pago fallido (`result.php`):** pasar el pedido a «Error en el pago», lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente. Hecho y revisado (2026-12-29, 2.3.0); falta commit y probar en la tienda.
+    - [~] **Pago abandonado:** pasar a «Error en el pago» con una tarea programada los pedidos que sigan pendientes pasados 15 minutos (decidido, 2026-12-29). Hecho y revisado (2026-12-29, 2.3.0); falta commit y probar en la tienda.
+    - [~] **Pago que llega con el pedido ya cancelado:** pasarlo a pagado, que vuelve a descontar el stock, y registrar un aviso para revisarlo. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
+    - [~] **Página de vuelta (`result.php`):** el pedido ya existe siempre, así que solo se muestra como pagado si lo está. Si no ha llegado la IPN, se muestra la página de pago pendiente. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
   - **A tener en cuenta:**
     - **Correo, decidido (2026-12-29):** no se envía nada antes de pagar. El de «Pago aceptado» no lleva el detalle de los productos.
     - Si un producto admite pedidos sin stock, PrestaShop cambia el pedido a «pendiente por falta de stock (no pagado)» al crearlo y puede enviar otro correo (`classes/PaymentModule.php:686`). Hay que tenerlo en cuenta al crear el pedido, al marcarlo como pagado y al cancelarlo.
-    - **Para el paso 3:**
+    - **Tenido en cuenta en el paso 3:**
       - no cancelar nunca un pedido que ya tenga un pago registrado, aunque siga en «Pendiente de pago CECA»;
       - si llega una IPN repetida y el pedido sigue pendiente, terminar de pasarlo a pagado. Puede ocurrir si la primera se cortó a medias;
       - registrar un error si `addOrderPayment()` falla en `ipn.php`. Ahora no se comprueba.
+      - estado final de los pedidos sin pagar: «Error en el pago» (`PS_OS_ERROR`), no «Cancelado». PrestaShop devuelve el stock en los dos, pero con «Cancelado» cuenta el vale como usado por el cliente (`classes/CartRule.php:530`);
+      - vales de uso parcial: PrestaShop crea otro vale con el resto al hacer el pedido. No se devuelve el original, para no duplicar saldo; queda un aviso en el log;
+      - la tienda usa gestión avanzada de stock: hay que sincronizarlo al anular el pedido, como hace el backoffice.
     - Se hace en tres pasos: estado y correo; creación del pedido y aviso de CECA; pagos fallidos y abandonados. No subir el segundo a producción sin el tercero.
     - La tienda de Mitos sustituye `validateOrder()` con un override del módulo `acuarelshipping`, que reparte los pedidos por almacenes. Hay que probar con productos de dos almacenes.
     - El módulo `mailalerts` avisa a la tienda de «nuevo pedido» al crearlo, así que ese aviso llegará antes del pago.
@@ -73,6 +76,14 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - Un carrito puede generar varios pedidos (por ejemplo, con varios transportistas). La IPN debe actualizarlos todos y comparar el importe con la suma.
     - El método (tarjeta, Bizum, Google Pay) se guarda en el propio pedido, así que ya no hace falta `ACUARELCECA_CART_METHOD_{id}`. Quitarlo y borrar las entradas antiguas al actualizar.
   - **Probar:** sin stock no se crea pedido ni se va a CECA. Con stock, el pedido aparece pendiente antes de pagar. Pago correcto: pasa a pagado. Pago fallido o abandonado: se cancela y el stock vuelve a su valor.
+
+  - **Pruebas en la tienda:**
+    - [ ] Pago correcto: pedido pendiente antes de pagar y pagado después, por el importe correcto.
+    - [ ] Pago fallido o cancelado en CECA: pedido en «Error en el pago», stock devuelto y carrito recuperado.
+    - [ ] Pago abandonado: a los 15-20 minutos, pedido en «Error en el pago» y stock devuelto.
+    - [ ] Vale de descuento en un pago fallido: se puede volver a usar.
+    - [ ] Productos de dos almacenes: la suma de los pedidos coincide con lo cobrado.
+  - **Al subirlo a producción:** programar `cron.php` cada 5 minutos con la dirección que aparece en la configuración del módulo.
 
 - [~] **#7: La moneda se envía siempre como euros** — Media. Hecho, revisado y commiteado (2026-12-29, 1035520); falta probar en la tienda
   - **Dónde:** `controllers/front/payment.php:71`.

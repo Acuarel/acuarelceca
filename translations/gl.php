@@ -84,3 +84,4 @@ $_MODULE['<{acuarelceca}prestashop>resultpending_09f05648bb185b85ba4b6bc9da48ce2
 $_MODULE['<{acuarelceca}prestashop>resultpending_2a99d5ec033ce3dda13f9a4b705fe7d7'] = 'Ir aos meus pedidos';
 $_MODULE['<{acuarelceca}prestashop>payment_18f1b7eae1b50f3c98cf95792c6afa96'] = 'Paga coa túa tarxeta de crédito/débito';
 $_MODULE['<{acuarelceca}prestashop>instructions_a05104744044313ce66c8c6c9f21ad19'] = '3. Active Bizum / Google Pay na consola do comercio CECA antes de activalos neste módulo.';
+$_MODULE['<{acuarelceca}prestashop>instructions_b65996d1962c92085abfd5fa29c1dd26'] = '4. Programe este enderezo cada 5 minutos para anular os pedidos sen pagar:';

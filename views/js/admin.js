@@ -27,7 +27,11 @@ CECA_ADMIN = {
 		$('#acuarelceca-info').on('click', '.acuarelceca-copy-url', function(e){
 			e.preventDefault();
 			var $btn = $(this);
-			var url = $.trim($('#acuarelceca-url-ipn').text());
+			var $code = $btn.siblings('code').first();
+			if (!$code.length) {
+				$code = $btn.closest('li').find('code').first();
+			}
+			var url = $.trim($code.text());
 			var labelOrig = $btn.html();
 			var titleOk = $btn.attr('data-copied') || 'OK';
 

@@ -93,3 +93,4 @@ $_MODULE['<{acuarelceca}prestashop>resulterr_e8824f693759d9f35a2705a4bcec41fc'] 
 $_MODULE['<{acuarelceca}prestashop>resultok_e8824f693759d9f35a2705a4bcec41fc'] = 'Resultado del pago CECA';
 $_MODULE['<{acuarelceca}prestashop>resultpending_e8824f693759d9f35a2705a4bcec41fc'] = 'Resultado del pago CECA';
 $_MODULE['<{acuarelceca}prestashop>instructions_a05104744044313ce66c8c6c9f21ad19'] = '3. Active Bizum / Google Pay en la consola del comercio CECA antes de activarlos en este módulo.';
+$_MODULE['<{acuarelceca}prestashop>instructions_b65996d1962c92085abfd5fa29c1dd26'] = '4. Programe esta dirección cada 5 minutos para anular los pedidos sin pagar:';
