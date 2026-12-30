@@ -68,6 +68,9 @@ $_MODULE['<{acuarelceca}prestashop>resulterr_898f66b4c6c8a10b3af7621322c2bd6b'] 
 $_MODULE['<{acuarelceca}prestashop>resulterr_680d75f9122560a05a66159fbfe5b0f9'] = 'Resultado del pago';
 $_MODULE['<{acuarelceca}prestashop>resulterr_de5828b053e068c01340150964ddc412'] = 'Ha ocurrido un error durante el proceso de pago';
 $_MODULE['<{acuarelceca}prestashop>resulterr_776793cf6da9515665c38cebaea76773'] = 'Para intentarlo de nuevo, haz click aqui.';
+$_MODULE['<{acuarelceca}prestashop>resulterr_66cae68790f7e0d8d9cf9c159dff968a'] = 'El pago no se ha completado. Tu pedido queda reservado durante unos minutos.';
+$_MODULE['<{acuarelceca}prestashop>resulterr_b1ee7f8fb1dd61cbabbc3a9a33a0917d'] = 'Modificar el carrito';
+$_MODULE['<{acuarelceca}prestashop>resulterr_8afd20e5cbfc6a0a2839d9bc4255ae0e'] = 'El pedido se ha anulado.';
 $_MODULE['<{acuarelceca}prestashop>resultok_898f66b4c6c8a10b3af7621322c2bd6b'] = 'Resultado del pago con tarjeta de crédito';
 $_MODULE['<{acuarelceca}prestashop>resultok_680d75f9122560a05a66159fbfe5b0f9'] = 'Resultado del pago';
 $_MODULE['<{acuarelceca}prestashop>resultok_ea30c8b7dd16add8c1761e3d8f6c6ee1'] = 'Tu pedido se ha completado correctamente. Puedes ver el estado y detalles del mismo haceindop click';

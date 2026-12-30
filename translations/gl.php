@@ -79,6 +79,9 @@ $_MODULE['<{acuarelceca}prestashop>resulterr_e8824f693759d9f35a2705a4bcec41fc'] 
 $_MODULE['<{acuarelceca}prestashop>resulterr_680d75f9122560a05a66159fbfe5b0f9'] = 'Resultado do pago';
 $_MODULE['<{acuarelceca}prestashop>resulterr_de5828b053e068c01340150964ddc412'] = 'Produciuse un erro durante o proceso de pago';
 $_MODULE['<{acuarelceca}prestashop>resulterr_776793cf6da9515665c38cebaea76773'] = 'Para tentalo de novo, fai clic aquí.';
+$_MODULE['<{acuarelceca}prestashop>resulterr_66cae68790f7e0d8d9cf9c159dff968a'] = 'O pago non se completou. O teu pedido queda reservado durante uns minutos.';
+$_MODULE['<{acuarelceca}prestashop>resulterr_b1ee7f8fb1dd61cbabbc3a9a33a0917d'] = 'Modificar o carro';
+$_MODULE['<{acuarelceca}prestashop>resulterr_8afd20e5cbfc6a0a2839d9bc4255ae0e'] = 'O pedido anulouse.';
 $_MODULE['<{acuarelceca}prestashop>resultok_898f66b4c6c8a10b3af7621322c2bd6b'] = 'Resultado do pago con tarxeta';
 $_MODULE['<{acuarelceca}prestashop>resultok_e8824f693759d9f35a2705a4bcec41fc'] = 'Resultado do pago CECA';
 $_MODULE['<{acuarelceca}prestashop>resultok_680d75f9122560a05a66159fbfe5b0f9'] = 'Resultado do pago';

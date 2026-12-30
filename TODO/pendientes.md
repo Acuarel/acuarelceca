@@ -24,7 +24,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** devolver `false` al principio si `getCryptKey()` está vacía, y registrarlo en el log.
   - **Probar:** con la clave vacía, una IPN firmada con SHA-256 sin clave devuelve KO y no crea pedido.
 
-- [~] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Arreglado y commiteado (2026-12-29, 2407b06) y adaptado en #6; falta cobro real
+- [x] **#3: La IPN no compara lo cobrado con el pedido** — Crítica. Arreglado y commiteado (2026-12-29, 2407b06) y adaptado en #6; cobro real correcto (2026-12-30)
   - **Dónde:** `ipn.php:155-165`.
   - **Problema:** no se compara el importe cobrado con el del pedido, ni se comprueba la moneda. Un pedido puede quedar pagado por un importe que no se ha cobrado.
   - **Solución ahora:** pasar a `validateOrder()` el importe cobrado por CECA. Si no coincide con el total, PrestaShop deja el pedido en «Error en el pago» (`classes/PaymentModule.php:352`). Registrar los dos importes en el log y rechazar otra moneda o exponente.
@@ -45,7 +45,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
   - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
 
-- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; falta probar en la tienda
+- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; pago correcto probado (2026-12-30); faltan los demás casos
   - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
   - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
   - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
@@ -53,8 +53,8 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [~] **Estado nuevo:** «Pendiente de pago CECA», creado al instalar y al actualizar el módulo. No cuenta como pagado ni genera factura. Hecho (2026-12-29, 8958f16); falta probar en la tienda.
     - [~] **Correo:** no enviar el de «pedido confirmado» al crear el pedido. El cliente recibe el de «Pago aceptado» cuando CECA confirma el pago. Bloqueo hecho (2026-12-29, 8958f16); se usa en el paso 2.
     - [~] **Comprobar el stock al pulsar pagar (`payment.php`):** si no hay, volver al proceso de compra sin ir a CECA (2026-12-29, 1035520; falta probar en la tienda).
-    - [~] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
-    - [~] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
+    - [x] **Crear el pedido al pulsar pagar (`payment.php`):** si hay stock, **crear el pedido** con `validateOrder()` en «Pendiente de pago CECA», lo que descuenta el stock, y enviar al cliente a CECA. Hecho y revisado (2026-12-29, 12dfd25); probado en la tienda (2026-12-30).
+    - [x] **Pago correcto (`ipn.php`):** ya no crea el pedido. Busca el que existe y lo pasa a pagado, con las comprobaciones de #3 y #4. Se quita la comprobación de stock. Hecho y revisado (2026-12-29, 12dfd25); probado en la tienda (2026-12-30).
     - [~] **Pago fallido (`result.php`):** pasar el pedido a «Error en el pago», lo que devuelve el stock, y recuperar el carrito para que el cliente pueda reintentarlo. Solo si el pedido es del cliente de la sesión y sigue pendiente. Hecho (2026-12-29, a07563a); falta probar en la tienda.
     - [~] **Pago abandonado:** pasar a «Error en el pago» con una tarea programada los pedidos que sigan pendientes pasados 15 minutos (decidido, 2026-12-29). Hecho (2026-12-29, a07563a); falta probar en la tienda.
     - [~] **Pago que llega con el pedido ya cancelado:** pasarlo a pagado, que vuelve a descontar el stock, y registrar un aviso para revisarlo. Hecho y revisado (2026-12-29, 12dfd25); falta probar en la tienda.
@@ -78,8 +78,8 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Probar:** sin stock no se crea pedido ni se va a CECA. Con stock, el pedido aparece pendiente antes de pagar. Pago correcto: pasa a pagado. Pago fallido o abandonado: se cancela y el stock vuelve a su valor.
 
   - **Pruebas en la tienda:**
-    - [ ] Pago correcto: pedido pendiente antes de pagar y pagado después, por el importe correcto.
-    - [ ] Pago fallido o cancelado en CECA: pedido en «Error en el pago», stock devuelto y carrito recuperado.
+    - [x] Pago correcto: pedido pendiente antes de pagar y pagado después, por el importe correcto. Probado por el usuario en la tienda con la 2.3.0 (2026-12-30).
+    - [x] Pago fallido o cancelado en CECA: pedido en «Error en el pago», stock devuelto y carrito recuperado. Probado en la tienda (2026-12-30): el carrito se recupera (la cabecera sale vacía hasta refrescar: #15). El pedido queda en «Error en el pago». Dado por bueno por el usuario; la cantidad disponible no se llegó a mirar.
     - [ ] Pago abandonado: a los 15-20 minutos, pedido en «Error en el pago» y stock devuelto.
     - [ ] Vale de descuento en un pago fallido: se puede volver a usar.
     - [ ] Productos de dos almacenes: la suma de los pedidos coincide con lo cobrado.
@@ -99,19 +99,19 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
 
 ## Correcciones menores
 
-- [~] **#9: Validar los datos del TPV al guardar** — Media. Hecho y revisado (2026-12-29); pendiente de commit y de verlo en el backoffice
+- [~] **#9: Validar los datos del TPV al guardar** — Media. Hecho y revisado (2026-12-29, 2739384); falta verlo en el backoffice
   - **Dónde:** `acuarelceca.php:245-273`.
   - **Problema:** solo se comprueba que no estén vacíos. Una clave mal copiada se guarda y falla después, en el pago; los espacios de los identificadores tampoco se quitan.
   - **Solución:** aplicar `trim()`. Exigir identificadores numéricos con la longitud máxima del manual (9, 10 y 8). Aceptar claves de 8 caracteres o Base64 válido que decodifique a 24 bytes.
   - Incluye la mejora M8: exigir solo la clave del entorno activo. Si no, quien no tenga clave de pruebas no podría guardar, porque una inventada ya no valdría.
   - **Probar:** una clave con un carácter de menos muestra error y no se guarda.
 
-- [~] **#10: Imagen rota en la confirmación del pedido** — Baja. Hecho y revisado (2026-12-29); pendiente de commit y de verlo en la tienda
+- [~] **#10: Imagen rota en la confirmación del pedido** — Baja. Hecho y revisado (2026-12-29, 2739384); falta verlo en la tienda
   - **Dónde:** `views/templates/front/resultOK.tpl:13`.
   - **Problema:** falta la barra en `{$module_dir}img/ok.png`, así que la ruta queda `acuarelcecaimg/ok.png`.
   - **Solución:** usar `{$module_dir}/img/ok.png`, como en las otras plantillas. De paso, corregir el `alt="OK"` de la imagen de error en `resultErr.tpl`.
 
-- [~] **#11: Quitar código sin uso** — Baja. Hecho y revisado (2026-12-29); pendiente de commit
+- [x] **#11: Quitar código sin uso** — Baja. (2026-12-29, 2739384)
   - `getIdShop()`, `getFirmaIPN()` y `staticXeneraString()` en `acuarelceca.php`. La última, además, daría error en PHP 8.
   - ~~`$cartProducts` en `payment.php`~~: ya se quitó con la #6 (12dfd25).
   - `views/templates/front/resultRedirect.tpl`.
@@ -128,9 +128,24 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - No cambia el valor que se guarda. Actualizar la descripción, `es.php` y `gl.php`.
   - **Probar:** el interruptor muestra el modo activo, se guarda bien y sigue igual al recargar. Los demás interruptores siguen con «Sí» y «No».
 
+- [ ] **#15: La cabecera muestra el carrito vacío al cancelar el pago** — Baja. Se resuelve con la #16; no hacer por separado
+  - **Dónde:** `controllers/front/result.php`, tras recuperar el carrito.
+  - **Problema:** `parent::initContent()` dibuja la cabecera antes de que se recupere el carrito. El cliente lo ve vacío hasta que cambia de página o refresca.
+
+- [~] **#16: Reintentar el pago sobre el mismo pedido** — Alta. Hecho (2026-12-30); corregido y revisado; falta el commit y probar en la tienda
+  - **Dónde:** `controllers/front/payment.php`, `controllers/front/result.php`, `resultErr.tpl` y `getExpiredCartIds()` en `acuarelceca.php`.
+  - **Problema:** al cancelar en CECA se anula el pedido y se copia el carrito, así que cada reintento crea un pedido nuevo.
+  - **Decidido (2026-12-30):** al cancelar, el pedido sigue en «Pendiente de pago CECA». La página de resultado permite reintentar el pago con el mismo pedido, con cualquier método activo, o modificar el carrito, que anula el pedido y recupera el carrito.
+  - Los 15 minutos cuentan desde el último intento.
+  - **Probar:**
+    - [ ] Cancelar y reintentar: se paga el mismo pedido, sin crear otro.
+    - [ ] Cancelar y reintentar con otro método: el pedido queda con el método nuevo.
+    - [ ] Cancelar y modificar el carrito: el pedido pasa a «Error en el pago» y el carrito sale con los productos, también en la cabecera.
+    - [ ] Cancelar y no hacer nada: el pedido se anula a los 15-20 minutos.
+
 ## Validación
 
-- [ ] **#13: Cobro real de control en producción** — Alta, después de #1 a #8
+- [~] **#13: Cobro real de control en producción** — Alta, después de #1 a #8. Cobro real correcto con un método (2026-12-30); faltan el resto de métodos activos y las demás comprobaciones
   - Es la tarea C9 de `PLAN-compatibilidad-ceca.md` y la 8 de `PLAN-metodos-independientes-ps16.md`.
   - Comprobar en el servidor que OpenSSL admite `des-ede3-cbc`.
   - En la consola de CECA: tipo de clave, URL de la IPN y comunicación online activada.

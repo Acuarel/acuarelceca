@@ -70,7 +70,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '2.3.0';
+        $this->version = '2.4.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -704,7 +704,7 @@ class AcuarelCeca extends PaymentModule
      *
      * @return array
      */
-    protected function getCheckoutPaymentMethods()
+    public function getCheckoutPaymentMethods()
     {
         $labels = array(
             'card' => $this->l('Pay with your credit/debit card'),
@@ -1236,6 +1236,8 @@ class AcuarelCeca extends PaymentModule
 
         $anulado = false;
         try {
+            // result.php ya cargó el pedido: hay que invalidar las copias Order en memoria
+            Cache::clean('objectmodel_Order_*');
             $idOrder = Order::getOrderByCartId($idCart);
             $order = $idOrder ? new Order((int) $idOrder) : null;
             if (!$idOrder || !Validate::isLoadedObject($order) || $order->module !== $this->name) {
@@ -1382,7 +1384,7 @@ class AcuarelCeca extends PaymentModule
             return array();
         }
 
-        // date_add lo escribe PHP: el límite también se calcula en PHP, no con NOW()
+        // date_upd lo escribe PHP y se renueva en cada reintento: el límite también se calcula en PHP, no con NOW()
         $limite = date('Y-m-d H:i:s', time() - (self::UNPAID_CANCEL_MINUTES * 60));
 
         $filas = Db::getInstance()->executeS(
@@ -1390,14 +1392,14 @@ class AcuarelCeca extends PaymentModule
             FROM `' . _DB_PREFIX_ . 'orders` o
             WHERE o.`module` = \'' . pSQL($this->name) . '\'
             AND o.`current_state` IN (' . implode(',', array_map('intval', $estados)) . ')
-            AND o.`date_add` < \'' . pSQL($limite) . '\'
+            AND o.`date_upd` < \'' . pSQL($limite) . '\'
             AND NOT EXISTS (
                 SELECT 1
                 FROM `' . _DB_PREFIX_ . 'order_payment` op
                 WHERE op.`order_reference` = o.`reference`
             )
             GROUP BY o.`id_cart`
-            ORDER BY MIN(o.`date_add`) ASC
+            ORDER BY MIN(o.`date_upd`) ASC
             LIMIT ' . (int) self::UNPAID_CANCEL_LIMIT
         );
 
