@@ -62,4 +62,4 @@ Origen: revisión del código de la v2.0.3 (2026-12-29).
   - `img/` y `views/img/` repiten varios ficheros, incluidos los `.psd` originales. Habría que dejar una sola carpeta y sacar los `.psd` del módulo.
 
 - [ ] **M14: Completar los `index.php` de protección**
-  - Faltan en `classes/`, `translations/`, `docs/`, `views/js/` y `views/css/`. Solo evitan listar carpetas si el servidor lo permite.
+  - Faltan en `classes/`, `translations/`, `views/js/` y `views/css/`. Solo evitan listar carpetas si el servidor lo permite.

@@ -92,7 +92,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Probar:** con un carrito en otra moneda no aparece CECA, y la URL directa redirige a `order`.
 
 - [ ] **#8: Ficheros internos accesibles desde el navegador** — Alta si están en el servidor
-  - **Dónde:** `.git/`, `.ide-stubs/`, `PLAN-*.md` y `TODO/`.
+  - **Dónde:** `.git/`, `.ide-stubs/`, `PLAN-*.md`, `README.md`, `CHANGELOG.md` y `TODO/`.
   - **Problema:** el `.htaccess` de `modules/` solo bloquea los `.tpl`. Si estas carpetas se suben, se pueden leer desde fuera, incluida esta lista de fallos.
   - **Solución:** no subirlas al desplegar y comprobar que no estén ya en el servidor. Como protección adicional, bloquearlas en la configuración del servidor web.
   - **Probar:** `/modules/acuarelceca/.git/config` y `/modules/acuarelceca/TODO/pendientes.md` devuelven 403 o 404 en producción.
@@ -128,7 +128,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - No cambia el valor que se guarda. Actualizar la descripción, `es.php` y `gl.php`.
   - **Probar:** el interruptor muestra el modo activo, se guarda bien y sigue igual al recargar. Los demás interruptores siguen con «Sí» y «No».
 
-- [~] **#15: La cabecera muestra el carrito vacío al cancelar el pago** — Baja. Resuelta con la #19 (2026-12-30), probada; falta el commit
+- [x] **#15: La cabecera muestra el carrito vacío al cancelar el pago** — Baja. Resuelta con la #19 (2026-12-30, e34a237)
   - **Dónde:** `controllers/front/result.php`, tras recuperar el carrito.
   - **Problema:** `parent::initContent()` dibuja la cabecera antes de que se recupere el carrito. El cliente lo ve vacío hasta que cambia de página o refresca.
 
@@ -143,7 +143,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [ ] Cancelar y modificar el carrito: el pedido pasa a «Error en el pago» y el carrito sale con los productos, también en la cabecera.
     - [ ] Cancelar y no hacer nada: el pedido se anula a los 15-20 minutos.
 
-- [~] **#17: Ruta de navegación repetida en las páginas de resultado** — Baja. Hecho con la #19 (2026-12-30); falta el commit y verlo en la tienda
+- [~] **#17: Ruta de navegación repetida en las páginas de resultado** — Baja. Hecho con la #19 (2026-12-30); commiteado (e34a237); falta verlo en la tienda
   - **Dónde:** `resultErr.tpl:7`, `resultOK.tpl:7` y `resultPending.tpl:7`.
   - **Problema:** incluyen `breadcrumb.tpl`, que la cabecera del tema ya muestra, así que sale dos veces.
   - **Solución:** quitar esa línea en las tres y dejar el `{capture name=path}`.
@@ -153,7 +153,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Problema:** `ModuleFrontController::initContent()` compara el carrito de la sesión con `PS_PURCHASE_MINIMUM`. En un reintento ese carrito está vacío, así que redirige al proceso de compra sin ir a CECA. Visto en el código, sin probar.
   - **Solución:** en un reintento, usar el carrito del pedido antes de llamar a `parent::initContent()`, comprobando que es del cliente.
 
-- [~] **#19: Crear el pedido cuando CECA confirma el pago** — Alta. Hecho y revisado (2026-12-30); pruebas correctas y en producción según el usuario (2026-12-30); falta el commit
+- [x] **#19: Crear el pedido cuando CECA confirma el pago** — Alta. Hecho, probado y en producción (2026-12-30, e34a237)
   - **Decidido (2026-12-30):** se cambia lo acordado en la #6. Crear el pedido antes de pagar vacía el carrito, y cada cancelación acaba en un carrito vacío o en un pedido nuevo.
   - **Solución:** `payment.php` envía el carrito a CECA sin crear pedido e `ipn.php` lo crea al confirmarse el pago. Al cancelar no se toca nada. Se quitan el estado «Pendiente de pago CECA», el reintento, la anulación de pedidos y `cron.php`.
   - **Se conserva:** stock antes de ir a CECA, comparación del importe (#3), aviso del segundo cobro (#4), comprobaciones del carrito (#5), moneda (#7), validación de la configuración (#9) y #14.
