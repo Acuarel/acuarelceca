@@ -29,13 +29,31 @@ if (!defined('_PS_VERSION_')) {
 }
 
 /**
- * Upgrade 2.2.0: pedido pendiente antes de CECA; limpia CART_METHOD_ antiguos.
+ * Upgrade 2.5.0: el pedido se crea al confirmar el pago.
+ * Vale tanto si se viene de 2.0.x como de 2.4.0. No toca ningún pedido.
  */
-function upgrade_module_2_2_0($object)
+function upgrade_module_2_5_0($object)
 {
-    if (!$object->createPendingOrderState()) {
-        return false;
+    if ($object->isRegisteredInHook('actionValidateOrder')) {
+        if (!$object->unregisterHook('actionValidateOrder')) {
+            return false;
+        }
     }
+
+    $idPending = (int) Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
+    if ($idPending > 0) {
+        $orderState = new OrderState($idPending);
+        if (Validate::isLoadedObject($orderState) && $orderState->module_name === 'acuarelceca') {
+            // No borrar el estado: hay pedidos antiguos que lo usan
+            $orderState->deleted = 1;
+            if (!$orderState->update()) {
+                return false;
+            }
+        }
+    }
+
+    Configuration::deleteByName(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
+    Configuration::deleteByName(AcuarelCeca::_PREFIX_ . 'CRON_TOKEN');
 
     // Escapar _ : en LIKE es comodín de un carácter
     $like = str_replace('_', '\\_', AcuarelCeca::_PREFIX_ . 'CART_METHOD_') . '%';

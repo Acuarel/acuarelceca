@@ -77,8 +77,3 @@ div.acuarelceca-payment-result p a:visited {
     color: #00aeef;
     text-decoration: none;
 }
-
-div.acuarelceca-retry-actions form {
-    display: inline-block;
-    margin: 0.5em 0.5em 0 0;
-}

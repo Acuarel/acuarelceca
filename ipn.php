@@ -114,196 +114,147 @@ if (!$gotLock) {
 
 $idOrder = Order::getOrderByCartId((int) $orderId);
 $order = $idOrder ? new Order((int) $idOrder) : null;
-if (!$idOrder || !Validate::isLoadedObject($order) || $order->module !== 'acuarelceca') {
-    Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
-    AcuarelValidate::dieWithMsg(
-        'IPN sin pedido acuarelceca cart=' . $orderId
-        . ' ref=' . $referencia
-        . ' importe=' . $amount
-        . ($order && Validate::isLoadedObject($order) ? ' module=' . $order->module : '')
-    );
-}
 
-$pedidos = Order::getByReference($order->reference);
-$pagos = $order->getOrderPayments();
-$hayPagoMismaRef = false;
-$hayPagos = false;
-$refPagoExistente = '';
-if ($pagos) {
-    foreach ($pagos as $pago) {
-        $hayPagos = true;
-        $tx = isset($pago->transaction_id) ? (string) $pago->transaction_id : '';
-        if ($tx === (string) $referencia) {
-            $hayPagoMismaRef = true;
-        }
-        if ($refPagoExistente === '' && $tx !== '') {
-            $refPagoExistente = $tx;
-        }
-    }
-}
-
-$idPending = (int) Configuration::get(AcuarelCeca::_PREFIX_ . 'ORDER_STATE_PENDING');
-$idOutUnpaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_UNPAID');
-$idOutPaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_PAID');
-$idCanceled = (int) Configuration::get('PS_OS_CANCELED');
-$idError = (int) Configuration::get('PS_OS_ERROR');
-
-$completarEstados = false;
-$registrarPago = false;
-
-if ($hayPagoMismaRef) {
-    $algunoPendiente = false;
-    foreach ($pedidos as $pedidoRef) {
-        $actual = (int) $pedidoRef->current_state;
-        if ($actual === $idPending || $actual === $idOutUnpaid) {
-            $algunoPendiente = true;
-            break;
-        }
-    }
-    if ($algunoPendiente) {
-        // La primera notificación se cortó a medias: completar estados sin otro pago
+if ($idOrder) {
+    // Pedido de otro módulo: no crear ni tocar nada
+    if (!Validate::isLoadedObject($order) || $order->module !== 'acuarelceca') {
+        Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
         AcuarelCeca::debug(
-            'IPN repetida con pedido aun pendiente cart=' . $orderId . ' ref=' . $referencia,
+            'IPN pedido de otro modulo cart=' . $orderId
+            . ' ref=' . $referencia
+            . ' importe=' . $amount
+            . ($order && Validate::isLoadedObject($order) ? ' module=' . $order->module : ''),
             false,
-            2
+            3
         );
-        $completarEstados = true;
-    } else {
-        AcuarelCeca::debug('IPN repetida cart=' . $orderId . ' ref=' . $referencia);
+        AcuarelValidate::dieWithMsg(
+            'IPN pedido de otro modulo cart=' . $orderId
+            . ' ref=' . $referencia
+            . ' importe=' . $amount
+        );
     }
-} elseif ($hayPagos) {
-    AcuarelCeca::debug(
-        'IPN segundo cobro cart=' . $orderId
-        . ' ref_nueva=' . $referencia
-        . ' ref_existente=' . $refPagoExistente
-        . ' importe=' . $amount,
-        false,
-        3
-    );
-} else {
-    $completarEstados = true;
-    $registrarPago = true;
-}
 
-if ($completarEstados) {
+    $pagos = $order->getOrderPayments();
+    $hayPagoMismaRef = false;
+    $refPagoExistente = '';
+    if ($pagos) {
+        foreach ($pagos as $pago) {
+            $tx = isset($pago->transaction_id) ? (string) $pago->transaction_id : '';
+            if ($tx === (string) $referencia) {
+                $hayPagoMismaRef = true;
+            }
+            if ($refPagoExistente === '' && $tx !== '') {
+                $refPagoExistente = $tx;
+            }
+        }
+    }
+
+    if ($hayPagoMismaRef) {
+        // Notificación repetida: no hacer nada
+        AcuarelCeca::debug('IPN repetida cart=' . $orderId . ' ref=' . $referencia);
+    } else {
+        // Otro cobro del mismo carrito: no crear otro pedido ni tocar el existente
+        AcuarelCeca::debug(
+            'IPN segundo cobro cart=' . $orderId
+            . ' ref_nueva=' . $referencia
+            . ' ref_existente=' . $refPagoExistente
+            . ' importe=' . $amount,
+            false,
+            3
+        );
+    }
+} else {
+    // Contexto antes de calcular el total del carrito
     if (Context::getContext()->link == null) {
         Context::getContext()->link = new Link();
     }
-    Context::getContext()->language = new Language((int) $order->id_lang);
+    Context::getContext()->language = new Language((int) $cart->id_lang);
     Context::getContext()->currency = new Currency($cart->id_currency);
     Context::getContext()->customer = new Customer($cart->id_customer);
     Context::getContext()->cart = $cart;
 
-    if ($registrarPago) {
-        $importeCobrado = ((int) $amount) / 100;
-        if ($order->addOrderPayment($importeCobrado, null, $referencia) === false) {
-            AcuarelCeca::debug(
-                'IPN addOrderPayment fallo cart=' . (int) $cart->id
-                . ' ref=' . $referencia
-                . ' importe=' . $amount,
-                false,
-                3
-            );
-        }
-    }
-
     $importeCobradoCentimos = (int) $amount;
-    $importePedidosCentimos = (int) round((float) $order->getOrdersTotalPaid() * 100);
-    $importeDistinto = ($importeCobradoCentimos !== $importePedidosCentimos);
-    if ($importeDistinto) {
+    $importeCarritoCentimos = (int) round((float) $cart->getOrderTotal(true, Cart::BOTH) * 100);
+    if ($importeCobradoCentimos !== $importeCarritoCentimos) {
+        // El cobro ya está hecho: validateOrder() dejará el pedido en «Error en el pago»
         AcuarelCeca::debug(
             'IPN importe distinto cart=' . (int) $cart->id
-            . ' ref=' . $referencia
             . ' cobrado=' . $importeCobradoCentimos
-            . ' pedidos=' . $importePedidosCentimos,
+            . ' carrito=' . $importeCarritoCentimos,
             false,
             3
         );
     }
 
-    foreach ($pedidos as $pedidoRef) {
-        // El pedido del pago debe ser el mismo objeto: update() pisaría total_paid_real
-        if ((int) $pedidoRef->id === (int) $order->id) {
-            $pedido = $order;
-        } else {
-            $pedido = $pedidoRef;
-        }
+    if (!AcuarelValidate::checkStock($cart)) {
+        AcuarelCeca::debug(
+            'IPN cobrado sin stock suficiente cart=' . (int) $cart->id
+            . ' ref=' . $referencia
+            . ' importe=' . $amount,
+            false,
+            3
+        );
+    }
 
-        $estados = array();
-        $actual = (int) $pedido->current_state;
-        $veniaDeAnulado = ($actual === $idCanceled || $actual === $idError);
-        if ($importeDistinto) {
-            $estados[] = $idError;
-        } else {
-            if ($actual === $idPending) {
-                $estados[] = (int) $order_estado_ok;
-            } elseif ($actual === $idOutUnpaid) {
-                $estados[] = (int) $order_estado_ok;
-                $estados[] = $idOutPaid;
-            } elseif ($veniaDeAnulado) {
-                $estados[] = (int) $order_estado_ok;
-                AcuarelCeca::debug(
-                    'IPN pedido ' . (int) $pedido->id
-                    . ' estaba en estado ' . $actual
-                    . '; pasado a pagado, revisar stock cart=' . $orderId,
-                    false,
-                    3
-                );
-            } else {
-                AcuarelCeca::debug(
-                    'IPN pedido ' . (int) $pedido->id
-                    . ' en estado ' . $actual
-                    . ' no se cambia cart=' . $orderId,
-                    false,
-                    2
-                );
-            }
-        }
-
-        foreach ($estados as $idEstado) {
-            $history = new OrderHistory();
-            $history->id_order = (int) $pedido->id;
-            $history->changeIdOrderState($idEstado, $pedido, !$pedido->hasInvoice());
-            $history->addWithemail(true);
-        }
-
-        // Tras anular, al pasar a pagado hay que sincronizar stock avanzado
-        if ($veniaDeAnulado && !$importeDistinto && Configuration::get('PS_ADVANCED_STOCK_MANAGEMENT')) {
-            foreach ($pedido->getProducts() as $product) {
-                if (StockAvailable::dependsOnStock($product['product_id'])) {
-                    StockAvailable::synchronize($product['product_id'], (int) $product['id_shop']);
-                }
+    // Método: inicial del sufijo de 6 caracteres, si REPEAT_ORDERS_ALLOWED está activo
+    $cecaMethod = '';
+    if ((bool) Configuration::get(AcuarelCeca::_PREFIX_ . 'REPEAT_ORDERS_ALLOWED')
+        && Tools::strlen($tmpOrderId) > 6
+    ) {
+        $inicialMetodo = Tools::substr($tmpOrderId, -6, 1);
+        foreach (array_keys(AcuarelCeca::getPaymentMethodsDefinition()) as $idMetodo) {
+            if (Tools::substr($idMetodo, 0, 1) === $inicialMetodo) {
+                $cecaMethod = $idMetodo;
+                break;
             }
         }
     }
+    $paymentMethodLabel = AcuarelCeca::getPaymentMethodOrderLabel($cecaMethod);
 
-    if ($registrarPago) {
-        $mensaje = "DATOS RELEVANTES\n";
-        $mensaje .= 'Metodo: ' . $order->payment . "\n";
-        $mensaje .= 'Precio: ' . $amount . "\n";
-        $mensaje .= 'Order: ' . $orderId . "\n";
-        $mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
-        $mensaje .= 'Codigo Entidad: ' . $acquirerBIN . "\n";
-        $mensaje .= 'Terminal Id: ' . $terminalID . "\n";
-        $mensaje .= 'Moneda: ' . $tipoMoneda . "\n";
-        $mensaje .= 'Firma Servidor: ' . $firma . "\n";
-        $mensaje .= 'Idioma: ' . $idioma . "\n";
-        $mensaje .= 'Exponente: ' . $exponente . "\n";
-        $mensaje .= 'Referencia: ' . $referencia . "\n";
-        $mensaje .= 'Num aut: ' . $num_aut . "\n";
-        $mensaje .= 'Pais: ' . $pais . "\n";
-        $mensaje .= 'Descripcion: ' . $descripcion . "\n";
+    $mensaje = "DATOS RELEVANTES\n";
+    $mensaje .= 'Metodo: ' . $paymentMethodLabel . "\n";
+    $mensaje .= 'Precio: ' . $amount . "\n";
+    $mensaje .= 'Order: ' . $orderId . "\n";
+    $mensaje .= 'Codigo Comercio: ' . $merchantID . "\n";
+    $mensaje .= 'Codigo Entidad: ' . $acquirerBIN . "\n";
+    $mensaje .= 'Terminal Id: ' . $terminalID . "\n";
+    $mensaje .= 'Moneda: ' . $tipoMoneda . "\n";
+    $mensaje .= 'Firma Servidor: ' . $firma . "\n";
+    $mensaje .= 'Idioma: ' . $idioma . "\n";
+    $mensaje .= 'Exponente: ' . $exponente . "\n";
+    $mensaje .= 'Referencia: ' . $referencia . "\n";
+    $mensaje .= 'Num aut: ' . $num_aut . "\n";
+    $mensaje .= 'Pais: ' . $pais . "\n";
+    $mensaje .= 'Descripcion: ' . $descripcion . "\n";
 
-        $mensaje = strip_tags($mensaje, '<br>');
-        if (Validate::isCleanHtml($mensaje)) {
-            $msg = new Message();
-            $msg->message = $mensaje;
-            $msg->id_cart = (int) $cart->id;
-            $msg->id_customer = (int) $order->id_customer;
-            $msg->id_order = (int) $order->id;
-            $msg->private = 1;
-            $msg->add();
-        }
+    $acuarelceca = new AcuarelCeca();
+    try {
+        $acuarelceca->validateOrder(
+            (int) $orderId,
+            $order_estado_ok,
+            $importeCobradoCentimos / 100,
+            $paymentMethodLabel,
+            $mensaje,
+            array('transaction_id' => $referencia),
+            null,
+            false,
+            $cart->secure_key
+        );
+    } catch (Exception $e) {
+        Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
+        AcuarelCeca::debug(
+            'IPN validateOrder excepcion cart=' . (int) $cart->id
+            . ' ref=' . $referencia
+            . ' importe=' . $amount
+            . ' cobro sin pedido: ' . $e->getMessage(),
+            false,
+            3
+        );
+        AcuarelValidate::dieWithMsg(
+            'IPN cobro sin pedido cart=' . (int) $cart->id
+            . ' ref=' . $referencia
+            . ' importe=' . $amount
+        );
     }
 }
 

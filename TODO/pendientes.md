@@ -8,7 +8,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
 
 ## Seguridad y cobros (antes de usarlo en producción)
 
-- [~] **#1: La página de resultado entrega la clave de otros clientes** — Crítica. Hecho, revisado y commiteado (2026-12-29, 17ccf57); falta confirmar la prueba
+- [x] **#1: La página de resultado entrega la clave de otros clientes** — Crítica. Hecho, revisado y commiteado (2026-12-29, 17ccf57); prueba correcta en incógnito (2026-12-30)
   - **Dónde:** `controllers/front/result.php:38-54`.
   - **Problema:** con `result=0` y cualquier `cartId`, redirige a la confirmación del pedido con el `secure_key` del cliente en la URL, sin comprobar de quién es el carrito. Los `cartId` son consecutivos. Con esa clave y el `id_order`, que va en la misma URL, `PdfInvoiceController` permite descargar la factura sin iniciar sesión (nombre, dirección y compra).
   - **Solución:** redirigir solo si el pedido es del cliente de la sesión (`$order->id_customer == $this->context->customer->id`). Si no, mostrar `resultPending.tpl` sin datos del pedido.
@@ -45,7 +45,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - **Solución:** antes de crear el pedido, comprobar que el módulo está activo y que el carrito existe, tiene productos, cliente y direcciones, y no tiene ya un pedido. Si algo falla, redirigir a `order`.
   - **Probar:** abrir la URL de pago sin carrito, con el carrito vacío y con uno ya convertido en pedido. Ninguno crea un pedido nuevo.
 
-- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. Los 3 pasos hechos; pago correcto probado (2026-12-30); faltan los demás casos
+- [~] **#6: Crear el pedido antes de ir a CECA** — Alta. **Sustituida por la #19 (2026-12-30)**: el pedido pasa a crearse al confirmarse el pago; no seguir con esta
   - **Dónde:** `controllers/front/payment.php`, `ipn.php`, `controllers/front/result.php` y `acuarelceca.php`.
   - **Problema:** el pedido y la comprobación de stock se hacen cuando CECA ya ha cobrado. Si falta stock, el cliente puede quedar cobrado y sin pedido.
   - **Decidido (2026-12-29):** el pedido se crea antes de enviar al cliente a CECA. No se usa la «respuesta requerida» de CECA.
@@ -82,7 +82,7 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [x] Pago fallido o cancelado en CECA: pedido en «Error en el pago», stock devuelto y carrito recuperado. Probado en la tienda (2026-12-30): el carrito se recupera (la cabecera sale vacía hasta refrescar: #15). El pedido queda en «Error en el pago». Dado por bueno por el usuario; la cantidad disponible no se llegó a mirar.
     - [ ] Pago abandonado: a los 15-20 minutos, pedido en «Error en el pago» y stock devuelto.
     - [ ] Vale de descuento en un pago fallido: se puede volver a usar.
-    - [ ] Productos de dos almacenes: la suma de los pedidos coincide con lo cobrado.
+    - Productos de dos almacenes: no aplica, la tienda solo tiene un almacén (2026-12-30). Probarlo si algún día se usa con varios.
   - **Al subirlo a producción:** programar `cron.php` cada 5 minutos con la dirección que aparece en la configuración del módulo.
 
 - [~] **#7: La moneda se envía siempre como euros** — Media. Hecho, revisado y commiteado (2026-12-29, 1035520); falta probar en la tienda
@@ -128,11 +128,11 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
   - No cambia el valor que se guarda. Actualizar la descripción, `es.php` y `gl.php`.
   - **Probar:** el interruptor muestra el modo activo, se guarda bien y sigue igual al recargar. Los demás interruptores siguen con «Sí» y «No».
 
-- [ ] **#15: La cabecera muestra el carrito vacío al cancelar el pago** — Baja. Se resuelve con la #16; no hacer por separado
+- [~] **#15: La cabecera muestra el carrito vacío al cancelar el pago** — Baja. Resuelta con la #19 (2026-12-30), probada; falta el commit
   - **Dónde:** `controllers/front/result.php`, tras recuperar el carrito.
   - **Problema:** `parent::initContent()` dibuja la cabecera antes de que se recupere el carrito. El cliente lo ve vacío hasta que cambia de página o refresca.
 
-- [~] **#16: Reintentar el pago sobre el mismo pedido** — Alta. Hecho (2026-12-30); corregido y revisado; falta el commit y probar en la tienda
+- [~] **#16: Reintentar el pago sobre el mismo pedido** — Alta. Hecho (2026-12-30); commiteado (2026-12-30, d45f366); **sustituida por la #19**
   - **Dónde:** `controllers/front/payment.php`, `controllers/front/result.php`, `resultErr.tpl` y `getExpiredCartIds()` en `acuarelceca.php`.
   - **Problema:** al cancelar en CECA se anula el pedido y se copia el carrito, así que cada reintento crea un pedido nuevo.
   - **Decidido (2026-12-30):** al cancelar, el pedido sigue en «Pendiente de pago CECA». La página de resultado permite reintentar el pago con el mismo pedido, con cualquier método activo, o modificar el carrito, que anula el pedido y recupera el carrito.
@@ -143,9 +143,32 @@ Estados: `[ ]` pendiente · `[~]` parcial o sin probar · `[x]` hecho (con fecha
     - [ ] Cancelar y modificar el carrito: el pedido pasa a «Error en el pago» y el carrito sale con los productos, también en la cabecera.
     - [ ] Cancelar y no hacer nada: el pedido se anula a los 15-20 minutos.
 
+- [~] **#17: Ruta de navegación repetida en las páginas de resultado** — Baja. Hecho con la #19 (2026-12-30); falta el commit y verlo en la tienda
+  - **Dónde:** `resultErr.tpl:7`, `resultOK.tpl:7` y `resultPending.tpl:7`.
+  - **Problema:** incluyen `breadcrumb.tpl`, que la cabecera del tema ya muestra, así que sale dos veces.
+  - **Solución:** quitar esa línea en las tres y dejar el `{capture name=path}`.
+
+- [ ] **#18: El reintento no funciona si la tienda tiene pedido mínimo** — Media. Desaparece con la #19
+  - **Dónde:** `controllers/front/payment.php`, primera línea de `initContent()`.
+  - **Problema:** `ModuleFrontController::initContent()` compara el carrito de la sesión con `PS_PURCHASE_MINIMUM`. En un reintento ese carrito está vacío, así que redirige al proceso de compra sin ir a CECA. Visto en el código, sin probar.
+  - **Solución:** en un reintento, usar el carrito del pedido antes de llamar a `parent::initContent()`, comprobando que es del cliente.
+
+- [~] **#19: Crear el pedido cuando CECA confirma el pago** — Alta. Hecho y revisado (2026-12-30); pruebas correctas y en producción según el usuario (2026-12-30); falta el commit
+  - **Decidido (2026-12-30):** se cambia lo acordado en la #6. Crear el pedido antes de pagar vacía el carrito, y cada cancelación acaba en un carrito vacío o en un pedido nuevo.
+  - **Solución:** `payment.php` envía el carrito a CECA sin crear pedido e `ipn.php` lo crea al confirmarse el pago. Al cancelar no se toca nada. Se quitan el estado «Pendiente de pago CECA», el reintento, la anulación de pedidos y `cron.php`.
+  - **Se conserva:** stock antes de ir a CECA, comparación del importe (#3), aviso del segundo cobro (#4), comprobaciones del carrito (#5), moneda (#7), validación de la configuración (#9) y #14.
+  - **Riesgo aceptado:** el stock no se reserva mientras el cliente paga. Si se agota, el pedido se crea igualmente y se registra un error para revisarlo.
+  - **Al subirlo:** borrar `cron.php` del servidor, quitar la tarea programada y anular a mano los pedidos que sigan en «Pendiente de pago CECA».
+  - **Probar:**
+    - [x] Pago correcto: un solo pedido, pagado, con el importe, el método y la referencia de CECA. Probado por el usuario (2026-12-30).
+    - [x] Cancelar: ningún pedido nuevo y el carrito intacto, también en la cabecera. Probado por el usuario (2026-12-30).
+    - [x] Cancelar varias veces y pagar: un solo pedido. Probado por el usuario (2026-12-30).
+    - [x] Pago con un vale de descuento. Probado por el usuario (2026-12-30).
+    - Productos de dos almacenes: no aplica, la tienda solo tiene un almacén (2026-12-30). Probarlo si algún día se usa con varios.
+
 ## Validación
 
-- [~] **#13: Cobro real de control en producción** — Alta, después de #1 a #8. Cobro real correcto con un método (2026-12-30); faltan el resto de métodos activos y las demás comprobaciones
+- [~] **#13: Cobro real de control en producción** — Alta, después de #1 a #8. Cobro real correcto con tarjeta, el único método activo (2026-12-30); falta repetirlo al subirlo a producción. Bizum y Google Pay, cuando se activen
   - Es la tarea C9 de `PLAN-compatibilidad-ceca.md` y la 8 de `PLAN-metodos-independientes-ps16.md`.
   - Comprobar en el servidor que OpenSSL admite `des-ede3-cbc`.
   - En la consola de CECA: tipo de clave, URL de la IPN y comunicación online activada.

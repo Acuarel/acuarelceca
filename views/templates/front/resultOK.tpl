@@ -4,7 +4,6 @@
 *
 *}
 {capture name=path}{l s='CECA payment result' mod='acuarelceca'}{/capture}
-{include file="$tpl_dir./breadcrumb.tpl"}
 
 <h1 id="cart_title">{l s='Payment result' mod='acuarelceca'}</h1>
 

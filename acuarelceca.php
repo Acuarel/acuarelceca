@@ -32,12 +32,6 @@ class AcuarelCeca extends PaymentModule
 {
     const _PREFIX_ = 'ACUARELCECA_';
 
-    /** Minutos de espera antes de anular un pedido sin pagar */
-    const UNPAID_CANCEL_MINUTES = 15;
-
-    /** Máximo de carritos caducados por ejecución de la tarea */
-    const UNPAID_CANCEL_LIMIT = 50;
-
     /** @var bool */
     static $debug_enabled;
 
@@ -46,7 +40,6 @@ class AcuarelCeca extends PaymentModule
         'displayAdminAfterHeader',
         'payment',
         'paymentReturn',
-        'actionValidateOrder',
     );
 
 
@@ -70,7 +63,7 @@ class AcuarelCeca extends PaymentModule
     {
         $this->name = 'acuarelceca';
         $this->tab = 'payments_gateways';
-        $this->version = '2.4.0';
+        $this->version = '2.5.0';
         $this->author = 'Acuarel.es';
         $this->module_key = '';
         $this->bootstrap = true;
@@ -103,72 +96,7 @@ class AcuarelCeca extends PaymentModule
                 return false;
             }
         }
-        if (!$this->createPendingOrderState()) {
-            self::debug('Error creando estado pendiente CECA');
-            return false;
-        }
         if (!$this->defaultValues()) {
-            return false;
-        }
-
-        // Token de la tarea: no regenerar si ya existe (la URL programada no debe cambiar)
-        if (!Configuration::hasKey(self::_PREFIX_ . 'CRON_TOKEN')
-            || (string) Configuration::get(self::_PREFIX_ . 'CRON_TOKEN') === ''
-        ) {
-            if (!Configuration::updateValue(self::_PREFIX_ . 'CRON_TOKEN', Tools::passwdGen(32))) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Crea o reutiliza el estado «Pendiente de pago CECA» y guarda su id.
-     * Público: también lo llama el upgrade.
-     *
-     * @return bool
-     */
-    public function createPendingOrderState()
-    {
-        // Reutilizar si ya existe (reinstalación / upgrade) para no duplicarlo
-        $id_order_state = (int) Db::getInstance()->getValue(
-            'SELECT `id_order_state`
-            FROM `' . _DB_PREFIX_ . 'order_state`
-            WHERE `module_name` = \'' . pSQL($this->name) . '\'
-            AND `deleted` = 0'
-        );
-
-        if ($id_order_state <= 0) {
-            $order_state = new OrderState();
-            $order_state->name = array();
-            foreach (Language::getLanguages(false) as $language) {
-                if (isset($language['iso_code']) && $language['iso_code'] === 'gl') {
-                    $order_state->name[(int) $language['id_lang']] = 'Pendente de pagamento CECA';
-                } else {
-                    $order_state->name[(int) $language['id_lang']] = 'Pendiente de pago CECA';
-                }
-            }
-            $order_state->color = '#F0AD4E';
-            $order_state->module_name = $this->name;
-            $order_state->unremovable = true;
-            $order_state->send_email = false;
-            $order_state->invoice = false;
-            $order_state->logable = false;
-            $order_state->paid = false;
-            $order_state->shipped = false;
-            $order_state->delivery = false;
-            $order_state->hidden = false;
-            $order_state->pdf_invoice = false;
-            $order_state->pdf_delivery = false;
-
-            if (!$order_state->add() || !(int) $order_state->id) {
-                return false;
-            }
-            $id_order_state = (int) $order_state->id;
-        }
-
-        if (!Configuration::updateValue(self::_PREFIX_ . 'ORDER_STATE_PENDING', $id_order_state)) {
             return false;
         }
 
@@ -628,7 +556,7 @@ class AcuarelCeca extends PaymentModule
      *
      * @return array
      */
-    protected static function getPaymentMethodsDefinition()
+    public static function getPaymentMethodsDefinition()
     {
         return array(
             'card' => array(
@@ -704,7 +632,7 @@ class AcuarelCeca extends PaymentModule
      *
      * @return array
      */
-    public function getCheckoutPaymentMethods()
+    protected function getCheckoutPaymentMethods()
     {
         $labels = array(
             'card' => $this->l('Pay with your credit/debit card'),
@@ -877,12 +805,9 @@ class AcuarelCeca extends PaymentModule
     public function getInstructions()
     {
         $url_ipn = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/ipn.php';
-        $url_cron = Tools::getShopDomainSsl(true, true) . __PS_BASE_URI__ . 'modules/acuarelceca/cron.php'
-            . '?token=' . rawurlencode((string) Configuration::get(self::_PREFIX_ . 'CRON_TOKEN'));
         $url_prefs = $this->context->link->getAdminLink('AdminPreferences');
         $this->context->smarty->assign(array(
             'url_ipn' => $url_ipn,
-            'url_cron' => $url_cron,
             'url_prefs' => $url_prefs,
             'path' => $this->_path,
         ));
@@ -961,34 +886,6 @@ class AcuarelCeca extends PaymentModule
                 'acuarelceca_mode_test' => $this->l('Test'),
             ));
         }
-    }
-
-    /**
-     * Evita el correo order_conf al crear un pedido en «Pendiente de pago CECA».
-     *
-     * @param array $params
-     */
-    public function hookActionValidateOrder($params)
-    {
-        if (!isset($params['order'], $params['orderStatus'], $params['customer'])) {
-            return;
-        }
-
-        $id_pending = (int) Configuration::get(self::_PREFIX_ . 'ORDER_STATE_PENDING');
-        if ($id_pending <= 0) {
-            return;
-        }
-        if ($params['order']->module !== $this->name) {
-            return;
-        }
-        if ((int) $params['orderStatus']->id !== $id_pending) {
-            return;
-        }
-
-        // Vaciar el email solo en memoria: validateOrder() pasa este mismo objeto
-        // y comprueba Validate::isEmail() justo antes de enviar order_conf.
-        // Quien llame a validateOrder() debe restaurar después el email del cliente en el contexto.
-        $params['customer']->email = '';
     }
 
     /**
@@ -1213,204 +1110,6 @@ class AcuarelCeca extends PaymentModule
     public static function getFirmaAcs20($datosAcs20, $numOperacion)
     {
         return self::makeCecaHash((string) $datosAcs20, (string) $numOperacion, false);
-    }
-
-    /**
-     * Anula los pedidos sin pagar de un carrito (pasa a PS_OS_ERROR, sin correo).
-     *
-     * @param int $idCart
-     * @return bool true si ha anulado algún pedido
-     */
-    public function cancelUnpaidOrders($idCart)
-    {
-        $idCart = (int) $idCart;
-        if ($idCart <= 0) {
-            return false;
-        }
-
-        $lockName = 'acuarelceca_' . $idCart;
-        $gotLock = (int) Db::getInstance()->getValue('SELECT GET_LOCK(\'' . pSQL($lockName) . '\', 10)');
-        if (!$gotLock) {
-            return false;
-        }
-
-        $anulado = false;
-        try {
-            // result.php ya cargó el pedido: hay que invalidar las copias Order en memoria
-            Cache::clean('objectmodel_Order_*');
-            $idOrder = Order::getOrderByCartId($idCart);
-            $order = $idOrder ? new Order((int) $idOrder) : null;
-            if (!$idOrder || !Validate::isLoadedObject($order) || $order->module !== $this->name) {
-                return false;
-            }
-
-            // Un pedido con algún pago no se anula nunca, aunque siga pendiente
-            $pagos = $order->getOrderPayments();
-            if ((is_array($pagos) || is_object($pagos)) && count($pagos) > 0) {
-                return false;
-            }
-
-            $idPending = (int) Configuration::get(self::_PREFIX_ . 'ORDER_STATE_PENDING');
-            $idOutUnpaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_UNPAID');
-            $idError = (int) Configuration::get('PS_OS_ERROR');
-            $anulados = array();
-
-            $pedidos = Order::getByReference($order->reference);
-            foreach ($pedidos as $pedidoRef) {
-                if ((int) $pedidoRef->id === (int) $order->id) {
-                    $pedido = $order;
-                } else {
-                    $pedido = $pedidoRef;
-                }
-                if ($pedido->module !== $this->name) {
-                    continue;
-                }
-                $actual = (int) $pedido->current_state;
-                if ($actual !== $idPending && $actual !== $idOutUnpaid) {
-                    continue;
-                }
-
-                $history = new OrderHistory();
-                $history->id_order = (int) $pedido->id;
-                $history->changeIdOrderState($idError, $pedido);
-                // add(true) y no addWithemail(): no enviar correo al cliente
-                if ($history->add(true)) {
-                    $anulados[] = $pedido;
-                    if (Configuration::get('PS_ADVANCED_STOCK_MANAGEMENT')) {
-                        foreach ($pedido->getProducts() as $product) {
-                            if (StockAvailable::dependsOnStock($product['product_id'])) {
-                                StockAvailable::synchronize($product['product_id'], (int) $product['id_shop']);
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (count($anulados)) {
-                $this->restoreVouchers($anulados);
-                self::debug('Pedidos sin pagar anulados cart=' . $idCart . ' n=' . count($anulados));
-                $anulado = true;
-            }
-        } finally {
-            Db::getInstance()->getValue('SELECT RELEASE_LOCK(\'' . pSQL($lockName) . '\')');
-        }
-
-        return $anulado;
-    }
-
-    /**
-     * Devuelve la cantidad de los vales usados en los pedidos anulados.
-     * validateOrder() resta 1 una sola vez por carrito, aunque haya varios pedidos.
-     *
-     * @param array $orders Pedidos anulados
-     */
-    protected function restoreVouchers($orders)
-    {
-        if (!is_array($orders) || !count($orders)) {
-            return;
-        }
-
-        $vales = array();
-        foreach ($orders as $pedido) {
-            if (!Validate::isLoadedObject($pedido)) {
-                continue;
-            }
-            $reglas = $pedido->getCartRules();
-            if (!is_array($reglas)) {
-                continue;
-            }
-            foreach ($reglas as $regla) {
-                $idRule = (int) $regla['id_cart_rule'];
-                if ($idRule <= 0) {
-                    continue;
-                }
-                if (!isset($vales[$idRule])) {
-                    $vales[$idRule] = array(
-                        'value' => 0.0,
-                        'value_tax_excl' => 0.0,
-                        'id_order' => (int) $pedido->id,
-                    );
-                }
-                $vales[$idRule]['value'] += isset($regla['value']) ? (float) $regla['value'] : 0.0;
-                $vales[$idRule]['value_tax_excl'] += isset($regla['value_tax_excl']) ? (float) $regla['value_tax_excl'] : 0.0;
-            }
-        }
-
-        foreach ($vales as $idRule => $uso) {
-            // Sin idioma, igual que validateOrder(), para poder actualizar quantity
-            $cartRule = new CartRule((int) $idRule);
-            if (!Validate::isLoadedObject($cartRule)) {
-                continue;
-            }
-
-            $usado = ((int) $cartRule->reduction_tax) ? (float) $uso['value'] : (float) $uso['value_tax_excl'];
-            // Uso parcial con resto: PS ya creó otro vale; no devolver el original
-            if ((int) $cartRule->partial_use === 1
-                && (float) $cartRule->reduction_amount > 0
-                && $usado < (float) $cartRule->reduction_amount
-            ) {
-                self::debug(
-                    'Vale de uso parcial no restaurado id_cart_rule=' . (int) $idRule
-                    . ' usado=' . $usado
-                    . ' pedido=' . (int) $uso['id_order'],
-                    false,
-                    3
-                );
-                continue;
-            }
-
-            $cartRule->quantity = (int) $cartRule->quantity + 1;
-            $cartRule->update();
-        }
-    }
-
-    /**
-     * Carritos de este módulo con pedidos pendientes caducados y sin pagos.
-     *
-     * @return int[]
-     */
-    public function getExpiredCartIds()
-    {
-        $idPending = (int) Configuration::get(self::_PREFIX_ . 'ORDER_STATE_PENDING');
-        $idOutUnpaid = (int) Configuration::get('PS_OS_OUTOFSTOCK_UNPAID');
-        $estados = array();
-        if ($idPending > 0) {
-            $estados[] = $idPending;
-        }
-        if ($idOutUnpaid > 0) {
-            $estados[] = $idOutUnpaid;
-        }
-        if (!count($estados)) {
-            return array();
-        }
-
-        // date_upd lo escribe PHP y se renueva en cada reintento: el límite también se calcula en PHP, no con NOW()
-        $limite = date('Y-m-d H:i:s', time() - (self::UNPAID_CANCEL_MINUTES * 60));
-
-        $filas = Db::getInstance()->executeS(
-            'SELECT o.`id_cart`
-            FROM `' . _DB_PREFIX_ . 'orders` o
-            WHERE o.`module` = \'' . pSQL($this->name) . '\'
-            AND o.`current_state` IN (' . implode(',', array_map('intval', $estados)) . ')
-            AND o.`date_upd` < \'' . pSQL($limite) . '\'
-            AND NOT EXISTS (
-                SELECT 1
-                FROM `' . _DB_PREFIX_ . 'order_payment` op
-                WHERE op.`order_reference` = o.`reference`
-            )
-            GROUP BY o.`id_cart`
-            ORDER BY MIN(o.`date_upd`) ASC
-            LIMIT ' . (int) self::UNPAID_CANCEL_LIMIT
-        );
-
-        $ids = array();
-        if (is_array($filas)) {
-            foreach ($filas as $fila) {
-                $ids[] = (int) $fila['id_cart'];
-            }
-        }
-
-        return $ids;
     }
 
     public function checkCurrency($cart)

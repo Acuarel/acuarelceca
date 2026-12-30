@@ -7,12 +7,12 @@ Origen: revisión del código de la v2.0.3 (2026-12-29).
 ## Cobros y pedidos
 
 - **M1: Qué hacer si se agota el stock durante el pago** → pasó a #6 (2026-12-29)
-  - Decidido: crear el pedido antes de ir a CECA, con el stock ya descontado.
+  - Se probó a crear el pedido antes de ir a CECA y se descartó (#19, 2026-12-30): vaciaba el carrito al cancelar.
 
 - [ ] **M2: Enviar los datos de 3DS2 y `fechaTope`**
   - El plan los da por hechos, pero el formulario no los envía. Queda `getFirmaAcs20()` sin uso.
   - **Por decidir:** recuperarlos o descartarlos y borrar esa función. Conviene averiguar por qué se quitaron y si CECA los exige.
-  - **Cobros tardíos:** si el cliente paga pasados los 15 minutos, su pedido ya está anulado y el stock puede haberse vendido. Hoy pasa a pagado con un aviso en el log. Confirmar en el manual de CECA si `fechaTope` permite poner una hora límite al pago.
+  - **Cobros tardíos:** desde la #19 el stock no se reserva mientras el cliente paga; cuanto más tarde, más fácil es que se haya vendido. Confirmar en el manual de CECA si `fechaTope` permite poner una hora límite al pago.
 
 - **M3: Dónde guardar el método de pago elegido** → pasó a #6 (2026-12-29)
   - Se guarda en el propio pedido, que ya existe antes de pagar.

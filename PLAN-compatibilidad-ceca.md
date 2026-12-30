@@ -2,9 +2,9 @@
 
 Plan de trabajo para alinear `acuarelceca` (v1.6.2) con el TPV Virtual CECA/Cecabank actual (manual redirección v8.31, sept. 2025), manteniendo compatibilidad con PrestaShop 1.6.1.24 y PHP ≤ 7.1.
 
-**Estado (2026-12-29, v2.3.0):** documento histórico. Las previas P1–P3 están hechas. De la compatibilidad CECA está hecho todo salvo **C5** (3DS2) y **C6** (`fechaTope`), que el formulario actual no envía, y **C9** (validación en producción). Lo pendiente se lleva ahora en [TODO/pendientes.md](TODO/pendientes.md) y [TODO/mejoras.md](TODO/mejoras.md).
+**Estado (2026-12-30, v2.5.0):** documento histórico. Las previas P1–P3 están hechas. De la compatibilidad CECA está hecho todo salvo **C5** (3DS2) y **C6** (`fechaTope`), que el formulario actual no envía, y **C9** (validación en producción). Lo pendiente se lleva ahora en [TODO/pendientes.md](TODO/pendientes.md) y [TODO/mejoras.md](TODO/mejoras.md).
 
-**Cambio importante desde la 2.2.0:** el pedido se crea antes de enviar al cliente a CECA, en «Pendiente de pago CECA», y la IPN lo pasa a pagado. Desde la 2.3.0, los pedidos sin pagar se anulan a los 15 minutos (tarea #6).
+**Creación del pedido:** entre la 2.2.0 y la 2.4.0 se creaba antes de enviar al cliente a CECA. Desde la 2.5.0 lo vuelve a crear la IPN cuando CECA confirma el pago (tarea #19).
 
 **Restricción de pruebas:** no hay entorno sandbox/box disponible; el TPV CECA del comercio está **solo en producción**. Las verificaciones de cobro serán con importes mínimos / controlados en prod tras desplegar, no con `tpv.ceca.es` de pruebas.
 
@@ -38,7 +38,7 @@ Badges (shields.io), al **final** de la tarea:
 | Log propio a disco + reloj | ✅ Sustituido por `PrestaShopLogger` vía `AcuarelCeca::debug()` |
 | Switch «respuesta requerida» en BO | ✅ Eliminado (+ `upgrade-1.6.2.php`) |
 | URLs pruebas/prod | OK (`tpv.ceca.es` / `pgw.ceca.es` … `/compra.action`) |
-| Flujo redirección + IPN `$*$OKY$*$` | OK; pedido creado antes de ir a CECA (2.2.0); IPN con `GET_LOCK` + OKY idempotente |
+| Flujo redirección + IPN `$*$OKY$*$` | OK; pedido creado por la IPN (2.5.0); IPN con `GET_LOCK` + OKY idempotente |
 | Firma `SHA2` (clave 8 chars) | ✅ `getCifrado()` / `makeCecaHash()` |
 | Firma `HMAC` (claves nuevas Base64) | ✅ Implementada (fallback por longitud de clave) |
 | Importe céntimos | ✅ Entero vía `sprintf('%d', round(…*100))` |
@@ -67,7 +67,7 @@ Referencias: [manual CECA redirección](https://comercios.ceca.es/docs_constpv/i
 
 5. [x] Con clave de **8 caracteres**: sigue funcionando `Cifrado=SHA2` (sin romper comercios actuales).
 6. [x] Con clave **HMAC** (longitud ≠ 8): envío e IPN usan firma HMAC (3DES + `hash_hmac` + Base64), como el cliente oficial.
-7. [x] El pedido se marca como pagado solo vía IPN (desde la 2.2.0 se crea antes de ir a CECA); la IPN sigue respondiendo `$*$OKY$*$` / `KO` (comunicación online), sin switch de «respuesta requerida» en el módulo.
+7. [x] El pedido se crea solo vía IPN, ya pagado; la IPN sigue respondiendo `$*$OKY$*$` / `KO` (comunicación online), sin switch de «respuesta requerida» en el módulo.
 8. [x] Importe siempre entero en céntimos; sin errores de firma por floats.
 9. [ ] Tras despliegue: checklist en consola CECA + **al menos un cobro real de control** (importe mínimo) en producción; no hay sandbox.
 
@@ -138,7 +138,7 @@ Bloque **completado**. Hecho antes de las tareas de compatibilidad CECA.
 - No commit automático (salvo petición explícita).
 - **Nunca** subir por FTP/SFTP ni activar upload automático: el despliegue lo hace el desarrollador manualmente.
 - No modificar `sftp.json`.
-- Subir versión de módulo solo si se acuerda (actual: `2.3.0`).
+- Subir versión de módulo solo si se acuerda (actual: `2.5.0`).
 - **Sin sandbox CECA:** no asumir pruebas en `tpv.ceca.es`; validación de cobro solo en producción (importe mínimo / controlado).
 
 ---

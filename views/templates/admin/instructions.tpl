@@ -23,13 +23,6 @@
                 </ul>
             </li>
             <li>{l s='3. Enable Bizum / Google Pay in the CECA merchant console before activating them in this module.' mod='acuarelceca'}</li>
-            <li>
-                {l s='4. Schedule this address every 5 minutes to cancel unpaid orders:' mod='acuarelceca'}
-                <code id="acuarelceca-url-cron" class="acuarelceca-url-ipn">{$url_cron|escape:'html':'UTF-8'}</code>
-                <button type="button" class="btn btn-default btn-xs acuarelceca-copy-url" title="{l s='Copy to clipboard' mod='acuarelceca'}" data-copied="{l s='Copied!' mod='acuarelceca'}">
-                    <i class="icon-copy"></i> {l s='Copy' mod='acuarelceca'}
-                </button>
-            </li>
         </ol>
 
         <h6>{l s='Remember that for your TPV to work properly you must configure the SSL protocol Prestashop through' mod='acuarelceca'} {$smarty.capture.link_prefs}</h6>
